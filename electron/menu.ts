@@ -1,4 +1,4 @@
-import { app, Menu, type BrowserWindow } from 'electron';
+import { app, Menu, type BrowserWindow, type MenuItemConstructorOptions } from 'electron';
 
 export function installMenu(getWin: () => BrowserWindow | null): void {
   const send = (id: string) => () => getWin()?.webContents.send('menu-action', id);
@@ -36,4 +36,33 @@ export function installMenu(getWin: () => BrowserWindow | null): void {
     { role: 'windowMenu' }, // minimize, zoom, close(⌘W → our hide handler)
   ]);
   Menu.setApplicationMenu(menu);
+}
+
+/**
+ * Right-click menu. Electron shows none by default. Text fields get the full
+ * edit set (each item greys out when it can't apply); selected text elsewhere
+ * gets Copy; anything else shows nothing.
+ */
+export function installContextMenu(win: BrowserWindow): void {
+  win.webContents.on('context-menu', (_e, params) => {
+    const { isEditable, selectionText, editFlags } = params;
+    let template: MenuItemConstructorOptions[];
+    if (isEditable) {
+      template = [
+        { role: 'undo', enabled: editFlags.canUndo },
+        { role: 'redo', enabled: editFlags.canRedo },
+        { type: 'separator' },
+        { role: 'cut', enabled: editFlags.canCut },
+        { role: 'copy', enabled: editFlags.canCopy },
+        { role: 'paste', enabled: editFlags.canPaste },
+        { type: 'separator' },
+        { role: 'selectAll', enabled: editFlags.canSelectAll },
+      ];
+    } else if (selectionText.trim()) {
+      template = [{ role: 'copy', enabled: editFlags.canCopy }];
+    } else {
+      return;
+    }
+    Menu.buildFromTemplate(template).popup({ window: win });
+  });
 }
