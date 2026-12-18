@@ -206,7 +206,10 @@ export default function App() {
     const ctrl = new AbortController();
     const t = setTimeout(async () => {
       if (!searching) {
+        // Clearing the query (✕, backspace, Esc) resets the whole search,
+        // detail pane included — a detail opened from results shouldn't outlive them.
         setResults([]);
+        setView(null);
         setError(null);
         return;
       }
