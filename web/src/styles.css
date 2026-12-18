@@ -1119,24 +1119,31 @@ body {
 }
 
 /* Desktop (Electron) window chrome */
+body.desktop {
+  --titlebar-h: 36px;             /* macOS titlebar band; GitHub-Desktop-ish */
+}
 body.desktop .titlebar-drag {
   position: fixed;
   inset: 0 0 auto 0;
-  height: 48px;                   /* reserved macOS titlebar band, full window width */
-  background: var(--bg);          /* opaque: content scrolls under it, not through it */
+  height: var(--titlebar-h);      /* reserved macOS titlebar band, full window width */
+  /* Opaque (content scrolls under, not through) and one step off --bg so the
+     band reads as window chrome in every palette: darker in light themes,
+     lighter in dark ones. */
+  background: color-mix(in srgb, var(--bg) 93%, var(--ink));
+  border-bottom: 1px solid var(--line);
   -webkit-app-region: drag;
   z-index: 40;                    /* above sticky search header (20) and settings panel (30) */
 }
 body.desktop .app {
-  padding-top: 3.25rem;           /* content starts below the 48px drag band */
+  padding-top: calc(var(--titlebar-h) + 4px); /* content starts below the drag band */
 }
 body.desktop .search-header {
-  top: 48px;                      /* sticky header must not slide under the drag band */
+  top: var(--titlebar-h);         /* sticky header must not slide under the drag band */
 }
 @media (min-width: 900px) {
   body.desktop .split.has-detail .split-detail {
-    top: calc(9.75rem + 48px);    /* sticky detail shifts down with the drag band */
-    max-height: calc(100vh - 10.25rem - 48px);
+    top: calc(9.75rem + var(--titlebar-h)); /* sticky detail shifts down with the drag band */
+    max-height: calc(100vh - 10.25rem - var(--titlebar-h));
   }
 }
 body.desktop .app-header {
