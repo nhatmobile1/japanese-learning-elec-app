@@ -37,24 +37,121 @@ interface Row {
 }
 
 const escapeLike = (s: string) => s.replace(/[\\%_]/g, (c) => '\\' + c);
+const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-function glossWords(glossF: string | null): string[] {
-  return glossF ? glossF.split(/[;,/()]|\s+/).filter(Boolean) : [];
+/**
+ * English matcher for one query. A "word" is a run of letters/digits/hyphens,
+ * so "mom" is a whole word in "my mom's house" and a prefix in "moment", but
+ * only a substring in "thermometer". Multi-word queries match as a phrase.
+ */
+interface EnMatcher {
+  q: string;
+  word: RegExp; // whole word / phrase
+  prefix: RegExp; // starts a word
+}
+const NON_WORD = '[^\\p{L}\\p{N}-]';
+function enMatcher(qEn: string): EnMatcher {
+  const q = escapeRe(qEn);
+  return {
+    q: qEn,
+    word: new RegExp(`(^|${NON_WORD})${q}($|${NON_WORD})`, 'u'),
+    prefix: new RegExp(`(^|${NON_WORD})${q}`, 'u'),
+  };
 }
 
-function scoreRow(r: Row, qJa: string, qEn: string, now: Date): number {
-  let s: number;
-  if (r.term_f === qJa || r.reading_f === qJa) s = 1000;
-  else if (r.gloss_f === qEn) s = 900;
-  else if (r.term_f?.startsWith(qJa) || r.reading_f?.startsWith(qJa)) s = 600;
-  else if (glossWords(r.gloss_f).some((w) => w.startsWith(qEn))) s = 500;
-  else if (r.term_f?.includes(qJa) || r.reading_f?.includes(qJa)) s = 300;
-  else if (r.gloss_f?.includes(qEn)) s = 200;
-  else s = 100; // matched only in raw text
+/**
+ * Everyday English words the notes often gloss differently. Applies only when
+ * the whole query is one of these words; a synonym hit ranks 10 under the
+ * literal word in the same band and never gets prefix/substring credit.
+ */
+const SYNONYM_GROUPS: string[][] = [
+  ['mom', 'mother', 'mum', 'mama'],
+  ['dad', 'father', 'papa'],
+  ['grandma', 'grandmother'],
+  ['grandpa', 'grandfather'],
+  ['kid', 'child'],
+  ['kids', 'children'],
+];
+const SYNONYMS = new Map<string, string[]>();
+for (const group of SYNONYM_GROUPS) {
+  for (const w of group) SYNONYMS.set(w, group.filter((x) => x !== w));
+}
+function synonymMatcher(qEn: string): (EnMatcher & { words: string[] }) | null {
+  const words = SYNONYMS.get(qEn);
+  if (!words) return null;
+  const alt = `(?:${words.map(escapeRe).join('|')})`;
+  return {
+    q: qEn,
+    words,
+    word: new RegExp(`(^|${NON_WORD})${alt}($|${NON_WORD})`, 'u'),
+    prefix: new RegExp(`(^|${NON_WORD})${alt}`, 'u'),
+  };
+}
 
+/** Where the best match came from; decides which gloss the row displays. */
+type Via = 'ja' | 'gloss' | 'raw';
+
+// Literal bands are ≥ 100 apart, so the within-band adjustments below
+// (sentence penalty, brevity, occurrences, recency: at most 100) never lift a
+// row past the band above it. Synonym bands sit 10 under their literal band.
+const SENTENCE_PENALTY = 100;
+
+// Dotted part-of-speech tags the textbook notes use (n., u-v., exp., …).
+// A whitelist, so a real word ending a gloss ("Thank you. exp.") survives.
+const POS_TAGS = [
+  'n', 'v', 'u-v', 'ru-v', 'irr-v', 'adv', 'adj', 'i-adj', 'na-adj', 'exp', 'suf',
+  'pre', 'pref', 'part', 'pron', 'conj', 'int', 'num', 'ctr',
+];
+const POS_TAG_RE = new RegExp(`(^|\\s)(?:${POS_TAGS.join('|')})\\.(?=\\s|$)`, 'g');
+
+/**
+ * The gloss minus textbook annotations: "(my) mother n. ◎" → "mother".
+ * Parentheticals, part-of-speech tags and marker symbols are not meaning,
+ * so they count for neither exactness nor length.
+ */
+function glossCore(glossF: string): string {
+  return glossF
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(POS_TAG_RE, ' ')
+    .replace(/[◎○●★☆]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/[.!?]+$/, ''); // a closing sentence period ("Thank you.") is not meaning either
+}
+
+/** 0–40: a hit in a 1–2 word gloss is a word match; in a 20-word one, incidental. */
+function brevityBonus(core: string): number {
+  const words = core.split(' ').filter(Boolean).length;
+  return Math.min(40, 80 / (1 + words));
+}
+
+function scoreRow(
+  r: Row,
+  qJa: string,
+  en: EnMatcher,
+  syn: (EnMatcher & { words: string[] }) | null,
+  now: Date,
+): { score: number; via: Via } {
+  const g = r.gloss_f ?? '';
+  const core = g ? glossCore(g) : '';
+  let s: number;
+  let via: Via;
+  if (r.term_f === qJa || r.reading_f === qJa) [s, via] = [1000, 'ja'];
+  else if (g && (g === en.q || core === en.q)) [s, via] = [900, 'gloss'];
+  else if (g && syn?.words.includes(core)) [s, via] = [890, 'gloss'];
+  else if (g && en.word.test(g)) [s, via] = [750, 'gloss'];
+  else if (g && syn?.word.test(g)) [s, via] = [740, 'gloss'];
+  else if (r.term_f?.startsWith(qJa) || r.reading_f?.startsWith(qJa)) [s, via] = [600, 'ja'];
+  else if (g && en.prefix.test(g)) [s, via] = [500, 'gloss'];
+  else if (r.term_f?.includes(qJa) || r.reading_f?.includes(qJa)) [s, via] = [300, 'ja'];
+  else if (g && g.includes(en.q)) [s, via] = [200, 'gloss'];
+  else [s, via] = [100, 'raw']; // matched only in raw text
+
+  if (r.kind === 'sentence') s -= SENTENCE_PENALTY;
+  if (via === 'gloss') s += brevityBonus(core);
   s += Math.min(r.occurrence_count ?? 1, 10);
   if (r.last_seen && now.getTime() - Date.parse(r.last_seen) < 90 * 86400e3) s += 5;
-  return s;
+  return { score: s, via };
 }
 
 interface GrammarPointRow {
@@ -62,22 +159,23 @@ interface GrammarPointRow {
   source: string; title_f: string; desc_f: string;
 }
 
-function scoreGrammarPoint(r: GrammarPointRow, qJa: string, qEn: string): number {
+function scoreGrammarPoint(r: GrammarPointRow, qJa: string, en: EnMatcher): number {
   if (r.title_f === qJa) return 1000;
   if (r.title_f.startsWith(qJa) || r.title_f.startsWith('〜' + qJa)) return 600;
-  if (r.slug === qEn) return 600;
-  if (r.slug.includes(qEn)) return 450;
+  if (r.slug === en.q) return 600;
+  if (r.slug.includes(en.q)) return 450;
   if (r.title_f.includes(qJa)) return 400;
-  return 200; // matched in description
+  if (en.word.test(r.desc_f)) return 300; // whole word in the description
+  return 150; // substring of a description word ("mom" in "moment")
 }
 
 function searchGrammarPoints(
   db: DatabaseSync,
   qJa: string,
-  qEn: string,
+  en: EnMatcher,
 ): SearchResultWord[] {
   const likeJa = `%${escapeLike(qJa)}%`;
-  const likeEn = `%${escapeLike(qEn)}%`;
+  const likeEn = `%${escapeLike(en.q)}%`;
   const rows = db
     .prepare(
       `SELECT slug, title, description, source, title_f, desc_f FROM grammar_points
@@ -97,7 +195,7 @@ function searchGrammarPoints(
     sources: [
       { sourceType: 'reference', sourceRef: r.source === 'lessons' ? 'Custom' : 'Tofugu' },
     ],
-    score: scoreGrammarPoint(r, qJa, qEn),
+    score: scoreGrammarPoint(r, qJa, en),
     slug: r.slug,
   }));
 }
@@ -109,11 +207,19 @@ export function search(
   now = new Date(),
 ): SearchResultWord[] {
   const qJa = foldForSearch(q);
-  const qEn = q.normalize('NFKC').toLowerCase().trim();
+  const qEn = q.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
   if (!qJa) return [];
+  const en = enMatcher(qEn);
+  const syn = synonymMatcher(qEn);
 
   const likeJa = `%${escapeLike(qJa)}%`;
   const likeEn = `%${escapeLike(qEn)}%`;
+  // Synonym rows must come back from SQL too; one LIKE per synonym word.
+  const synParams: Record<string, string> = {};
+  (syn?.words ?? []).forEach((w, i) => (synParams[`syn${i}`] = `%${escapeLike(w)}%`));
+  const synClauses = Object.keys(synParams)
+    .map((k) => `OR e.gloss_f LIKE @${k} ESCAPE '\\'`)
+    .join('\n           ');
   const rows = db
     .prepare(
       `SELECT e.id, e.term, e.reading, e.gloss, e.raw, e.kind, e.source_type, e.source_ref,
@@ -126,23 +232,26 @@ export function search(
          AND (e.term_f LIKE @ja ESCAPE '\\'
            OR e.reading_f LIKE @ja ESCAPE '\\'
            OR e.gloss_f LIKE @en ESCAPE '\\'
-           OR e.raw_f LIKE @ja ESCAPE '\\')`,
+           OR e.raw_f LIKE @ja ESCAPE '\\'
+           ${synClauses})`,
     )
-    .all({ kind, ja: likeJa, en: likeEn }) as unknown as Row[];
+    .all({ kind, ja: likeJa, en: likeEn, ...synParams }) as unknown as Row[];
 
-  const best = new Map<string, { row: Row; score: number }>();
+  const best = new Map<string, { row: Row; score: number; via: Via }>();
   for (const r of rows) {
     const key = r.norm_term ?? `#${r.id}`;
-    const score = scoreRow(r, qJa, qEn, now);
+    const { score, via } = scoreRow(r, qJa, en, syn, now);
     const cur = best.get(key);
-    if (!cur || score > cur.score) best.set(key, { row: r, score });
+    if (!cur || score > cur.score) best.set(key, { row: r, score, via });
   }
 
-  const wordResults = [...best.values()].map(({ row, score }) => ({
+  const wordResults = [...best.values()].map(({ row, score, via }) => ({
     normTerm: row.norm_term,
     term: row.w_term ?? row.term ?? row.raw,
     reading: row.w_reading ?? row.reading,
-    gloss: row.w_gloss ?? row.gloss,
+    // When the hit was in this occurrence's gloss, show that gloss: the
+    // canonical one (from another occurrence) may not contain the query at all.
+    gloss: via === 'gloss' ? (row.gloss ?? row.w_gloss) : (row.w_gloss ?? row.gloss),
     kind: row.kind,
     occurrenceCount: row.occurrence_count ?? 1,
     lessonCount: row.lesson_count ?? (row.source_type === 'lesson' ? 1 : 0),
@@ -153,9 +262,12 @@ export function search(
   }));
 
   const grammarResults =
-    kind === 'all' || kind === 'grammar' ? searchGrammarPoints(db, qJa, qEn) : [];
+    kind === 'all' || kind === 'grammar' ? searchGrammarPoints(db, qJa, en) : [];
 
   return [...wordResults, ...grammarResults]
-    .sort((a, b) => b.score - a.score || b.lessonCount - a.lessonCount)
+    .sort(
+      (a, b) =>
+        b.score - a.score || b.lessonCount - a.lessonCount || a.term.length - b.term.length,
+    )
     .slice(0, 50);
 }

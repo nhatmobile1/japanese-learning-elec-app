@@ -113,3 +113,120 @@ describe('grammar-point search', () => {
     expect(search(db, 'てしまう', 'grammar').some((r) => r.kind === 'grammar-point')).toBe(true);
   });
 });
+
+// Ranking rules for English queries. Own vault so the browse-order tests above
+// keep their exact counts. `now` is pinned so no row earns the recency bonus.
+describe('English ranking', () => {
+  const RANK_LESSON = `## 2025-07-01
+
+> [!example]+ Vocabulary
+> -   母（はは）- mom
+> -   お母さん（おかあさん）- mother; mom (polite)
+> -   母に電話する（ははにでんわする）- call my mom on the weekend
+> -   瞬間（しゅんかん）- moment
+> -   体温計（たいおんけい）- thermometer
+> -   間（あいだ）- between
+> -   父（ちち）- father
+> -   パパ - dad
+> -   母親（ははおや）- (my) mother n. ◎
+> -   母語（ぼご）- mother tongue
+> -   ありがとう - Thank you. exp. ◎
+
+> [!quote]+ Example Sentences
+> -   母は強い - my mom is strong
+
+## 2025-07-02
+
+> [!example]+ Vocabulary
+> -   間（ま）- a moment; an interval
+`;
+  let rankVault: string;
+  let rdb: DatabaseSync;
+  const NOW = new Date('2026-01-01');
+  const terms = (q: string, kind = 'all') => search(rdb, q, kind, NOW).map((r) => r.term);
+  const rank = (list: string[], term: string) => {
+    const i = list.indexOf(term);
+    expect(i, `${term} missing from ${JSON.stringify(list)}`).toBeGreaterThanOrEqual(0);
+    return i;
+  };
+
+  beforeAll(() => {
+    rankVault = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-rank-'));
+    fs.mkdirSync(path.join(rankVault, 'lessons/2025'), { recursive: true });
+    fs.writeFileSync(path.join(rankVault, 'lessons/2025/2025-07.md'), RANK_LESSON);
+    rdb = openDb(':memory:');
+    indexVault(rdb, rankVault);
+  });
+  afterAll(() => {
+    rdb.close();
+    fs.rmSync(rankVault, { recursive: true, force: true });
+  });
+
+  test('exact gloss, then whole word, then word prefix, then substring', () => {
+    const list = terms('mom');
+    expect(list[0]).toBe('母'); // gloss is exactly "mom"
+    expect(rank(list, 'お母さん')).toBeLessThan(rank(list, '瞬間')); // whole word beats "moment"
+    expect(rank(list, '瞬間')).toBeLessThan(rank(list, '体温計')); // prefix beats "ther-mom-eter"
+  });
+
+  test('a sentence ranks below a word with the same match quality, but above weaker matches', () => {
+    const list = terms('mom');
+    expect(rank(list, 'お母さん')).toBeLessThan(rank(list, '母は強い'));
+    expect(rank(list, '母は強い')).toBeLessThan(rank(list, '瞬間'));
+  });
+
+  test('a short gloss beats a long one at equal match quality', () => {
+    const list = terms('mom');
+    expect(rank(list, 'お母さん')).toBeLessThan(rank(list, '母に電話する'));
+  });
+
+  test('sentences stay searchable on the All and Sentences tabs', () => {
+    expect(terms('mom')).toContain('母は強い');
+    expect(terms('mom', 'sentence')).toEqual(['母は強い']);
+    expect(terms('mom', 'vocab')).not.toContain('母は強い');
+  });
+
+  test('a multi-word query matches as a phrase at word boundaries', () => {
+    // Only the two glosses containing the phrase "my mom" qualify; the word
+    // outranks the sentence. 母 (gloss "mom") is correctly absent.
+    expect(terms('my mom')).toEqual(['母に電話する', '母は強い']);
+  });
+
+  test('the row shows the gloss that matched, not the canonical one', () => {
+    const r = search(rdb, 'moment', 'all', NOW);
+    expect(r[0].term).toBe('瞬間'); // exact
+    const ma = r.find((x) => x.term === '間')!;
+    expect(ma.gloss).toBe('a moment; an interval'); // not "between"
+  });
+
+  test('family-word synonyms find the headword, ranked just under the literal word', () => {
+    expect(terms('dad').slice(0, 2)).toEqual(['パパ', '父']); // literal "dad" beats synonym "father"
+    expect(terms('father').slice(0, 2)).toEqual(['父', 'パパ']); // and symmetrically
+    const r = search(rdb, 'dad', 'all', NOW).find((x) => x.term === '父')!;
+    expect(r.gloss).toBe('father'); // the row shows the gloss that matched
+  });
+
+  test('textbook annotations do not count against exactness or brevity', () => {
+    // "(my) mother n. ◎" is an exact "mother" once annotations are stripped.
+    expect(terms('mother')[0]).toBe('母親');
+    expect(rank(terms('mother'), '母親')).toBeLessThan(rank(terms('mother'), '母語'));
+    // via the synonym table, the same card surfaces for "mom" just under the literal hit
+    expect(terms('mom').slice(0, 2)).toEqual(['母', '母親']);
+  });
+
+  test('only known part-of-speech tags are stripped, not real words with a period', () => {
+    const r = search(rdb, 'thank you', 'all', NOW);
+    expect(r[0].term).toBe('ありがとう');
+    expect(r[0].score).toBeGreaterThanOrEqual(900); // exact once "exp. ◎" is stripped, "you." kept
+  });
+
+  test('synonyms never expand multi-word queries or non-family words', () => {
+    expect(terms('my dad')).toEqual([]);
+    expect(terms('between')).toEqual(['間']);
+  });
+
+  test('a Japanese query is unaffected by the English rules', () => {
+    const list = terms('はは');
+    expect(list[0]).toBe('母');
+  });
+});
