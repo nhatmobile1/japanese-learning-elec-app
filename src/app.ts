@@ -11,6 +11,9 @@ export interface AppOptions {
 const ENTRY_COLUMNS =
   'id, term, reading, gloss, raw, kind, source_type, source_ref, section, file, line, parent_id, norm_term';
 
+// The same columns, qualified for a self-join on entries.
+const NESTED_COLUMNS = ENTRY_COLUMNS.split(', ').map((col) => `e.${col}`).join(', ');
+
 const PAGE_SIZE = 100;
 
 const JLPT_ORDER: Record<string, number> = { N5: 0, N4: 1, N3: 2, N2: 3, N1: 4 };
@@ -87,12 +90,32 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
          ORDER BY source_type, source_ref DESC`,
       )
       .all(normTerm) as { id: number }[];
-    if (!word && parents.length === 0) return c.json({ error: 'not found' }, 404);
+    // Nested lines (an example phrase under a vocab bullet) are searchable too,
+    // so they must resolve here; each carries its parent line for context.
+    const nested = db
+      .prepare(
+        `SELECT ${NESTED_COLUMNS}, p.id AS parent_row_id, p.raw AS parent_raw, p.source_ref AS parent_source_ref
+         FROM entries e JOIN entries p ON p.id = e.parent_id
+         WHERE e.norm_term = ? ORDER BY e.source_type, e.source_ref DESC`,
+      )
+      .all(normTerm) as (Record<string, unknown> & {
+        parent_row_id: number; parent_raw: string; parent_source_ref: string;
+      })[];
+    if (!word && parents.length === 0 && nested.length === 0) {
+      return c.json({ error: 'not found' }, 404);
+    }
 
     const childStmt = db.prepare(
       `SELECT ${ENTRY_COLUMNS} FROM entries WHERE parent_id = ? ORDER BY line`,
     );
-    const occurrences = parents.map((p) => ({ ...p, children: childStmt.all(p.id) }));
+    const occurrences = [
+      ...parents.map((p) => ({ ...p, children: childStmt.all(p.id), parent: null })),
+      ...nested.map(({ parent_row_id, parent_raw, parent_source_ref, ...e }) => ({
+        ...e,
+        children: [],
+        parent: { id: parent_row_id, raw: parent_raw, source_ref: parent_source_ref },
+      })),
+    ];
     const mentions = db
       .prepare(
         `SELECT ${ENTRY_COLUMNS} FROM entries

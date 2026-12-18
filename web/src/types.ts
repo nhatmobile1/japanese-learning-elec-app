@@ -22,6 +22,8 @@ export interface Entry {
   source_ref: string;
   section: string | null;
   children?: Entry[];
+  /** Set when this line is nested under another entry (an example phrase under a word). */
+  parent?: { id: number; raw: string; source_ref: string } | null;
 }
 
 export interface WordResponse {

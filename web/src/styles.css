@@ -546,6 +546,12 @@ body {
   font-size: 0.95rem;
 }
 
+/* Nested occurrence: the parent bullet is context, the matched line is the point. */
+.entry-raw.entry-parent {
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
 .mention .entry-raw {
   color: var(--muted);
 }

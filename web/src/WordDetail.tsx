@@ -3,6 +3,18 @@ import { wordApi } from './api';
 import type { Entry, SearchResultWord, WordResponse } from './types';
 
 function EntryLine({ e }: { e: Entry }) {
+  if (e.parent) {
+    // A nested line: show the bullet it sits under, then the line itself
+    // indented the same way children are drawn beneath a top-level entry.
+    return (
+      <div className="entry-line">
+        <span className="entry-raw entry-parent">{e.parent.raw}</span>
+        <ul className="entry-children">
+          <li className="entry-raw nested">{e.raw}</li>
+        </ul>
+      </div>
+    );
+  }
   return (
     <div className="entry-line">
       <span className="entry-raw">{e.raw}</span>

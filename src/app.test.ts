@@ -62,6 +62,27 @@ describe('GET /api/word/:normTerm', () => {
     expect(body.mentions.length).toBeGreaterThanOrEqual(1);
   });
 
+  test('a term that only appears as a nested line is still openable', async () => {
+    // 税金の還付 exists only as a child of もう1年 — search surfaces it, so the
+    // detail route must resolve it instead of 404ing.
+    const res = await app.request(`/api/word/${encodeURIComponent('税金の還付')}`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      word: unknown;
+      occurrences: { raw: string; parent: { raw: string; source_ref: string } | null }[];
+    };
+    expect(body.word).toBeNull();
+    expect(body.occurrences).toHaveLength(1);
+    expect(body.occurrences[0].raw).toBe('税金（ぜいきん）の還付（かんぷ）- tax refund');
+    expect(body.occurrences[0].parent?.raw).toBe('もう1年（ねん）- one more year');
+  });
+
+  test('top-level occurrences carry parent: null', async () => {
+    const res = await app.request(`/api/word/${encodeURIComponent('還付')}`);
+    const body = (await res.json()) as { occurrences: { parent: unknown }[] };
+    expect(body.occurrences.every((o) => o.parent === null)).toBe(true);
+  });
+
   test('unknown word returns 404', async () => {
     const res = await app.request('/api/word/zzzzzz');
     expect(res.status).toBe(404);
