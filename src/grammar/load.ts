@@ -29,16 +29,22 @@ function readJson<T>(file: string): T {
 }
 
 export function loadGrammarPoints(dataPath: string): GrammarPoint[] {
-  const tofugu = readJson<{ grammar_points: RawPoint[] }>(
-    path.join(dataPath, 'tofugu_grammar_complete.json'),
-  ).grammar_points.map<GrammarPoint>((p) => ({
-    slug: p.slug,
-    title: p.title,
-    description: p.description,
-    categories: p.categories ?? [],
-    source: 'tofugu',
-    jlptLevel: jlptForTitle(p.title),
-  }));
+  let tofugu: GrammarPoint[] = [];
+  try {
+    tofugu = readJson<{ grammar_points: RawPoint[] }>(
+      path.join(dataPath, 'tofugu_grammar_complete.json'),
+    ).grammar_points.map<GrammarPoint>((p) => ({
+      slug: p.slug,
+      title: p.title,
+      description: p.description,
+      categories: p.categories ?? [],
+      source: 'tofugu',
+      jlptLevel: jlptForTitle(p.title),
+    }));
+  } catch (err) {
+    // A corrupt reference file must not take the vocab index down with it.
+    console.error(`[grammar] could not read tofugu_grammar_complete.json in ${dataPath}:`, err);
+  }
 
   let custom: GrammarPoint[] = [];
   try {

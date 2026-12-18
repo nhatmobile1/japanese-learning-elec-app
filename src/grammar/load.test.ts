@@ -33,6 +33,20 @@ describe('loadGrammarPoints', () => {
   });
 });
 
+describe('loadGrammarPoints with a broken tofugu file', () => {
+  test('returns the custom points instead of throwing', () => {
+    const broken = fs.mkdtempSync(path.join(os.tmpdir(), 'grammar-broken-'));
+    try {
+      makeGrammarFixture(broken);
+      fs.writeFileSync(path.join(broken, 'tofugu_grammar_complete.json'), '{ not json');
+      const points = loadGrammarPoints(broken);
+      expect(points.map((p) => p.slug).sort()).toEqual(['saseru', 'te-shimau']);
+    } finally {
+      fs.rmSync(broken, { recursive: true, force: true });
+    }
+  });
+});
+
 describe('loadGrammarContent', () => {
   test('reads a content file by slug', () => {
     const c = loadGrammarContent(dir, 'te-shimau')!;
