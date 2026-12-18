@@ -48,6 +48,15 @@ async function main(): Promise<void> {
   // @hono/node-server's serveStatic treats root/path as cwd-relative; the shell
   // passes an absolute WEB_DIST, so convert (path.relative handles both cases).
   const webDist = path.relative(process.cwd(), path.resolve(config.webDistPath)) || '.';
+  // Chromium heuristically caches index.html, which pins the packaged app's
+  // window to a stale UI bundle after updates. Hashed /assets/ files are
+  // immutable by name and may cache freely; everything else must revalidate.
+  app.use('/*', async (c, next) => {
+    await next();
+    if (!new URL(c.req.url).pathname.startsWith('/assets/')) {
+      c.res.headers.set('Cache-Control', 'no-cache');
+    }
+  });
   app.use('/*', serveStatic({ root: webDist }));
   app.get('*', serveStatic({ path: path.join(webDist, 'index.html') }));
 
