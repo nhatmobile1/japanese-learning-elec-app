@@ -1,4 +1,4 @@
-import type Database from 'better-sqlite3';
+import type { DatabaseSync } from 'node:sqlite';
 import { foldForSearch } from './lib/japanese.js';
 
 export interface SearchResultWord {
@@ -72,7 +72,7 @@ function scoreGrammarPoint(r: GrammarPointRow, qJa: string, qEn: string): number
 }
 
 function searchGrammarPoints(
-  db: Database.Database,
+  db: DatabaseSync,
   qJa: string,
   qEn: string,
 ): SearchResultWord[] {
@@ -85,7 +85,7 @@ function searchGrammarPoints(
           OR slug LIKE @en ESCAPE '\\'
           OR desc_f LIKE @en ESCAPE '\\'`,
     )
-    .all({ ja: likeJa, en: likeEn }) as GrammarPointRow[];
+    .all({ ja: likeJa, en: likeEn }) as unknown as GrammarPointRow[];
   return rows.map((r) => ({
     normTerm: null,
     term: r.title,
@@ -103,7 +103,7 @@ function searchGrammarPoints(
 }
 
 export function search(
-  db: Database.Database,
+  db: DatabaseSync,
   q: string,
   kind = 'all',
   now = new Date(),
@@ -128,7 +128,7 @@ export function search(
            OR e.gloss_f LIKE @en ESCAPE '\\'
            OR e.raw_f LIKE @ja ESCAPE '\\')`,
     )
-    .all({ kind, ja: likeJa, en: likeEn }) as Row[];
+    .all({ kind, ja: likeJa, en: likeEn }) as unknown as Row[];
 
   const best = new Map<string, { row: Row; score: number }>();
   for (const r of rows) {

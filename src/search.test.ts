@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type Database from 'better-sqlite3';
+import type { DatabaseSync } from 'node:sqlite';
 import { openDb } from './db.js';
 import { indexVault } from './indexer.js';
 import { search } from './search.js';
@@ -11,7 +11,7 @@ import { loadGrammarPoints } from './grammar/load.js';
 import { indexGrammarPoints } from './grammar/indexGrammar.js';
 
 let vault: string;
-let db: Database.Database;
+let db: DatabaseSync;
 let grammarDir: string;
 
 beforeAll(() => {

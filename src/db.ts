@@ -1,20 +1,33 @@
-import Database from 'better-sqlite3';
+import { DatabaseSync } from 'node:sqlite';
 
 // v3: added grammar_points (rebuild artifact — dropped and reindexed at startup).
 const SCHEMA_VERSION = 3;
 
-export function openDb(dbPath: string): Database.Database {
-  const db = new Database(dbPath);
-  db.pragma('journal_mode = WAL');
+export function openDb(dbPath: string): DatabaseSync {
+  const db = new DatabaseSync(dbPath);
+  db.exec('PRAGMA journal_mode = WAL');
   createSchema(db);
   return db;
 }
 
-export function createSchema(db: Database.Database): void {
-  const version = db.pragma('user_version', { simple: true }) as number;
+/** Run `fn` inside BEGIN/COMMIT; rolls back and rethrows on any error. */
+export function transaction<T>(db: DatabaseSync, fn: () => T): T {
+  db.exec('BEGIN');
+  try {
+    const out = fn();
+    db.exec('COMMIT');
+    return out;
+  } catch (err) {
+    db.exec('ROLLBACK');
+    throw err;
+  }
+}
+
+export function createSchema(db: DatabaseSync): void {
+  const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   if (version < SCHEMA_VERSION) {
     db.exec('DROP TABLE IF EXISTS words; DROP TABLE IF EXISTS grammar_points;');
-    db.pragma(`user_version = ${SCHEMA_VERSION}`);
+    db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
   db.exec(`
     CREATE TABLE IF NOT EXISTS entries (

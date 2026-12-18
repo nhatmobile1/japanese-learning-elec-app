@@ -18,11 +18,8 @@ its vault watcher keep running; click the Dock icon to bring it back; ⌘Q quits
     npm run typecheck
     npm run app:build    # package Japanese Learning.app + dmg into release/
 
-**Native-module ABI:** better-sqlite3 must match the runtime. Before
-`npm test` / `npm run dev` after any Electron work: `npm run rebuild:node`.
-Before `app:dev` / `app:build`: `npm run rebuild:electron`. (If no
-NODE_MODULE_VERSION error ever appears, your Node and Electron ABIs agree and
-you can ignore this.)
+**Database:** the index lives in SQLite via Node's built-in `node:sqlite` module,
+so there is no native addon to rebuild between Node and Electron.
 
 ## Config
 

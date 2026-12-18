@@ -6,7 +6,7 @@ import {
   utilityProcess,
   type UtilityProcess,
 } from 'electron';
-import { installMenu } from './menu.js';
+import { installContextMenu, installMenu } from './menu.js';
 
 // Spec-pinned config dir: ~/Library/Application Support/japanese-learning-app
 app.setPath('userData', path.join(app.getPath('appData'), 'japanese-learning-app'));
@@ -33,7 +33,11 @@ function serverEnv(): Record<string, string> {
 function startServer(): Promise<number> {
   return new Promise((resolve, reject) => {
     stderrTail = [];
-    const c = utilityProcess.fork(SERVER_PATH, [], { stdio: 'pipe', env: serverEnv() });
+    const c = utilityProcess.fork(SERVER_PATH, [], {
+      stdio: 'pipe',
+      env: serverEnv(),
+      execArgv: ['--no-warnings=ExperimentalWarning'], // node:sqlite is stable enough; keep stderr clean
+    });
     child = c;
     c.stderr?.on('data', (d: Buffer) => {
       stderrTail = [...stderrTail, d.toString()].slice(-30);
@@ -80,6 +84,7 @@ function createWindow(): BrowserWindow {
       contextIsolation: true,
     },
   });
+  installContextMenu(w);
   // Red button hides (Claude Desktop pattern); App menu Quit really quits.
   w.on('close', (e) => {
     if (!quitting) {

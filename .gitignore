@@ -6,3 +6,4 @@ web/dist/
 dist-electron/
 release/
 build-icon.iconset/
+.playwright-mcp/

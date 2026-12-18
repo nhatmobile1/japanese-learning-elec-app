@@ -10,8 +10,6 @@ extraResources:
     to: web/dist
   - from: grammar-data
     to: grammar-data
-asarUnpack:
-  - node_modules/better-sqlite3/**
 mac:
   target:
     - dir

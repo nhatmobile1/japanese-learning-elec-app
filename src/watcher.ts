@@ -1,11 +1,11 @@
 import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
-import type Database from 'better-sqlite3';
+import type { DatabaseSync } from 'node:sqlite';
 import { reindexFile, removeFile } from './indexer.js';
 
 const DEBOUNCE_MS = 400;
 
-export function startWatcher(db: Database.Database, vaultPath: string): FSWatcher {
+export function startWatcher(db: DatabaseSync, vaultPath: string): FSWatcher {
   const timers = new Map<string, NodeJS.Timeout>();
 
   const schedule = (absPath: string, gone: boolean) => {

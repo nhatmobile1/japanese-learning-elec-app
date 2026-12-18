@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import type Database from 'better-sqlite3';
+import type { DatabaseSync } from 'node:sqlite';
+import { transaction } from './db.js';
 import { foldForSearch, isKanaOnly, normalizeTerm } from './lib/japanese.js';
 import { parseGrammarNote } from './parser/parseGrammarNote.js';
 import { parseLessonFile } from './parser/parseLessonFile.js';
@@ -50,7 +51,7 @@ function parseByRoute(route: Route, content: string, relPath: string): ParseResu
   return parseGrammarNote(content, path.basename(relPath));
 }
 
-function insertEntries(db: Database.Database, relPath: string, entries: ParsedEntry[]): number {
+function insertEntries(db: DatabaseSync, relPath: string, entries: ParsedEntry[]): number {
   const stmt = db.prepare(`
     INSERT INTO entries (term, reading, gloss, raw, kind, source_type, source_ref, section,
                          file, line, parent_id, norm_term, term_f, reading_f, gloss_f, raw_f)
@@ -85,7 +86,7 @@ function insertEntries(db: Database.Database, relPath: string, entries: ParsedEn
 }
 
 /** Delete + reinsert one file's rows. Caller wraps in a transaction. */
-function indexFile(db: Database.Database, vaultPath: string, relPath: string): number {
+function indexFile(db: DatabaseSync, vaultPath: string, relPath: string): number {
   const route = routeFile(relPath);
   db.prepare('DELETE FROM entries WHERE file = ?').run(relPath);
   db.prepare('DELETE FROM unparsed WHERE file = ?').run(relPath);
@@ -110,7 +111,7 @@ function chapterSortKey(sources: { sourceType: string; sourceRef: string }[]): s
   return null;
 }
 
-export function rebuildWords(db: Database.Database): void {
+export function rebuildWords(db: DatabaseSync): void {
   db.exec('DELETE FROM words');
   const rows = db
     .prepare(
@@ -183,12 +184,12 @@ export function rebuildWords(db: Database.Database): void {
 }
 
 export function indexVault(
-  db: Database.Database,
+  db: DatabaseSync,
   vaultPath: string,
 ): { files: number; entries: number } {
   const files = listVaultFiles(vaultPath);
   let entries = 0;
-  db.transaction(() => {
+  transaction(db, () => {
     db.exec('DELETE FROM entries; DELETE FROM unparsed;');
     for (const rel of files) {
       try {
@@ -198,21 +199,21 @@ export function indexVault(
       }
     }
     rebuildWords(db);
-  })();
+  });
   return { files: files.length, entries };
 }
 
-export function reindexFile(db: Database.Database, vaultPath: string, relPath: string): void {
-  db.transaction(() => {
+export function reindexFile(db: DatabaseSync, vaultPath: string, relPath: string): void {
+  transaction(db, () => {
     indexFile(db, vaultPath, relPath);
     rebuildWords(db);
-  })();
+  });
 }
 
-export function removeFile(db: Database.Database, relPath: string): void {
-  db.transaction(() => {
+export function removeFile(db: DatabaseSync, relPath: string): void {
+  transaction(db, () => {
     db.prepare('DELETE FROM entries WHERE file = ?').run(relPath);
     db.prepare('DELETE FROM unparsed WHERE file = ?').run(relPath);
     rebuildWords(db);
-  })();
+  });
 }

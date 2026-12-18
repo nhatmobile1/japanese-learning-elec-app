@@ -2,14 +2,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
-import type Database from 'better-sqlite3';
+import type { DatabaseSync } from 'node:sqlite';
 import { openDb } from '../db.js';
 import { makeGrammarFixture } from '../../tests/fixture.js';
 import { loadGrammarPoints } from './load.js';
 import { indexGrammarPoints } from './indexGrammar.js';
 
 let dir: string;
-let db: Database.Database;
+let db: DatabaseSync;
 
 beforeAll(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'grammar-idx-'));

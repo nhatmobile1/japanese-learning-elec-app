@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type Database from 'better-sqlite3';
+import type { DatabaseSync } from 'node:sqlite';
 import { search } from './search.js';
 import { loadGrammarContent, SLUG_RE } from './grammar/load.js';
 import { titleMatchesTerm } from './grammar/match.js';
@@ -68,7 +68,7 @@ function grammarRowToResult(r: GrammarRow) {
   };
 }
 
-export function createApp(db: Database.Database, opts: AppOptions = {}): Hono {
+export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
   const app = new Hono();
 
   app.get('/api/search', (c) => {
@@ -144,7 +144,7 @@ export function createApp(db: Database.Database, opts: AppOptions = {}): Hono {
     ).n;
     const rows = db
       .prepare(`SELECT * FROM words WHERE kind = ? ORDER BY ${WORD_SORTS[sort]} LIMIT ? OFFSET ?`)
-      .all(kind, PAGE_SIZE, page * PAGE_SIZE) as WordRow[];
+      .all(kind, PAGE_SIZE, page * PAGE_SIZE) as unknown as WordRow[];
     return c.json({ total, page, results: rows.map(wordToResult) });
   });
 
@@ -167,7 +167,7 @@ export function createApp(db: Database.Database, opts: AppOptions = {}): Hono {
     const category = c.req.query('category');
     let rows = db
       .prepare('SELECT slug, title, description, categories, source, jlpt_level FROM grammar_points')
-      .all() as GrammarRow[];
+      .all() as unknown as GrammarRow[];
     if (level) rows = rows.filter((r) => r.jlpt_level === level);
     if (category)
       rows = rows.filter((r) => (JSON.parse(r.categories) as string[]).includes(category));
