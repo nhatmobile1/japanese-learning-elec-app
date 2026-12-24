@@ -1,0 +1,332 @@
+/*
+ * The new three-pane window (served at ?ui=next).
+ * Colours come only from the custom properties appearance.ts sets on <html>
+ * (cssVars: --bg --content --ink --muted --line --accent --accent2 --side
+ * --chrome --ink2 --chrome-text --line2 --sel --sel-ink --sel-idle
+ * --sel-idle-ink --field --placeholder --mark --n5 … --n1).
+ * --chrome-text is the muted text colour on the sidebar and toolbar tints;
+ * --ink2 is secondary text on --content / --bg.
+ * Later tasks append their own labelled sections at the end.
+ */
+
+/* ===== Tokens and base ===== */
+
+:root {
+  --ui: -apple-system, BlinkMacSystemFont, 'Helvetica Neue', sans-serif;
+  --f-gothic: 'Hiragino Sans', sans-serif;
+  --f-maru: 'Hiragino Maru Gothic ProN', sans-serif;
+  --f-mincho: 'Hiragino Mincho ProN', serif;
+  --f-kyokasho: 'YuKyokasho Yoko', 'YuKyokasho', 'Klee', 'Hiragino Mincho ProN', serif;
+  --f-klee: 'Klee', 'YuKyokasho', 'Hiragino Mincho ProN', serif;
+  --f-serif: 'New York', ui-serif, 'Iowan Old Style', Georgia, serif;
+
+  --hw: var(--f-kyokasho); /* headword */
+  --ja: var(--f-gothic); /* Japanese text */
+  --gloss: var(--f-serif); /* English definitions */
+}
+
+:root[data-headword='mincho'] { --hw: var(--f-mincho); }
+:root[data-headword='gothic'] { --hw: var(--f-gothic); }
+:root[data-headword='klee'] { --hw: var(--f-klee); }
+
+:root[data-japanese='maru'] { --ja: var(--f-maru); }
+:root[data-japanese='kyokasho'] { --ja: var(--f-kyokasho); }
+:root[data-japanese='mincho'] { --ja: var(--f-mincho); }
+
+:root[data-definitions='sans'] { --gloss: var(--ui); }
+
+/* Text size scales list and detail content, never the chrome. */
+:root[data-size='small'] :is(.list, .detail-in) { zoom: 0.92; }
+:root[data-size='large'] :is(.list, .detail-in) { zoom: 1.13; }
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+html {
+  background: var(--content);
+}
+
+body {
+  font: 13px/1.4 var(--ui);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+[lang='ja'] {
+  font-family: var(--ja);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+}
+
+/* ===== Window frame ===== */
+
+/* Sidebar 198px | list 344px | detail the rest; each pane scrolls on its own. */
+.win {
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--content);
+  color: var(--ink);
+}
+
+.main {
+  flex: 1;
+  display: grid;
+  grid-template-rows: 52px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: 344px minmax(0, 1fr);
+  min-height: 0;
+}
+
+.listpane {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  border-right: 1px solid var(--line);
+}
+
+.detail {
+  min-width: 0;
+  overflow-y: auto;
+  background: var(--content);
+}
+
+/* ===== Toolbar ===== */
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 12px 0 10px;
+  background: var(--chrome);
+  border-bottom: 1px solid var(--line2);
+  user-select: none;
+  -webkit-app-region: drag;
+}
+
+/* Clear the traffic lights when the sidebar no longer sits under them. */
+.win.side-hidden .toolbar {
+  padding-left: 88px;
+}
+
+.toolbar :is(button, input, select, a, [role='button'], [tabindex]) {
+  -webkit-app-region: no-drag;
+}
+
+.tbtn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--ink2);
+  cursor: default;
+}
+
+.tbtn:hover:not(:disabled) {
+  background: var(--line);
+  color: var(--ink);
+}
+
+.tbtn:disabled {
+  opacity: 0.32;
+}
+
+.navbtns {
+  display: flex;
+  margin-right: 6px;
+}
+
+.tb-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.tb-title {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tb-sub {
+  font-size: 11px;
+  color: var(--chrome-text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.spacer {
+  flex: 1;
+}
+
+.tb-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--line2);
+}
+
+/* ===== Sidebar ===== */
+
+.sidebar {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  width: 198px;
+  padding: 0 8px 8px;
+  overflow-y: auto;
+  background: var(--side);
+  border-right: 1px solid var(--line);
+}
+
+.win.side-hidden .sidebar {
+  display: none;
+}
+
+/* The top 52px band (traffic lights) drags the window and stays put while the list scrolls. */
+.sidebar::before {
+  content: '';
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  height: 52px;
+  margin: 0 -8px;
+  background: var(--side);
+  -webkit-app-region: drag;
+}
+
+.sidebar :is(button, input, select, a, [role='button'], [tabindex]) {
+  -webkit-app-region: no-drag;
+}
+
+.side-h {
+  padding: 12px 8px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--chrome-text);
+}
+
+.side-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  cursor: default;
+}
+
+.side-item svg {
+  flex: none;
+  color: var(--accent);
+}
+
+.side-item .n {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--chrome-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.side-item[aria-current='true'],
+.side-item[aria-expanded='true'] {
+  background: var(--sel-idle);
+  color: var(--sel-idle-ink);
+  font-weight: 600;
+}
+
+.side-foot {
+  margin-top: auto;
+  padding-top: 10px;
+}
+
+.side-foot .side-item svg {
+  color: var(--chrome-text);
+}
+
+/* ===== Controls ===== */
+
+/* Segmented control: a recessed track with the pressed segment raised. */
+.seg {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--line);
+}
+
+.seg button {
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  cursor: default;
+}
+
+.seg button[aria-pressed='true'] {
+  background: var(--field);
+  border-color: var(--line2);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+:root[data-theme='dark'] .seg {
+  background: var(--field);
+}
+
+:root[data-theme='dark'] .seg button[aria-pressed='true'] {
+  background: var(--sel-idle);
+  color: var(--sel-idle-ink);
+}
+
+/* ===== Focus rings ===== */
+
+:is(button, a[href], summary):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* ===== Motion ===== */
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.tbtn, .side-item, .seg button) {
+    transition:
+      background-color 120ms ease,
+      color 120ms ease;
+  }
+}

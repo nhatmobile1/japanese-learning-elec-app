@@ -5,6 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>語 Japanese Learning</title>
     <script>
+      // Paint guard: the new window's last background, before any stylesheet loads.
+      try {
+        var bg = localStorage.getItem('paint.bg');
+        if (bg && /^#[0-9a-f]{6}$/i.test(bg)) document.documentElement.style.background = bg;
+      } catch (e) {}
+    </script>
+    <script>
       try {
         var d = document.documentElement.dataset;
         if (localStorage.getItem('theme') === 'dark') d.theme = 'dark';
