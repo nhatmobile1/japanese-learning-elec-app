@@ -23,7 +23,7 @@ beforeAll(() => {
   grammarDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-grammar-'));
   makeGrammarFixture(grammarDir);
   indexGrammarPoints(db, loadGrammarPoints(grammarDir));
-  app = createApp(db, { grammarDataPath: grammarDir });
+  app = createApp(db, { grammarDataPath: grammarDir, vaultPath: vault });
 });
 
 afterAll(() => {
@@ -263,5 +263,26 @@ describe('GET /api/grammar-points', () => {
       await app.request(`/api/word/${encodeURIComponent('還付')}`)
     ).json()) as { grammarRefs: unknown[] };
     expect(body.grammarRefs).toEqual([]);
+  });
+});
+
+describe('GET /api/status additions', () => {
+  test('counts match the browse totals', async () => {
+    const s = (await (await app.request('/api/status')).json()) as { counts: Record<string, number> };
+    for (const kind of ['vocab', 'grammar', 'sentence']) {
+      const b = (await (await app.request(`/api/browse?kind=${kind}`)).json()) as { total: number };
+      expect(s.counts[kind]).toBe(b.total);
+    }
+  });
+  test('textbooks and vaultPath', async () => {
+    const s = (await (await app.request('/api/status')).json()) as { textbooks: unknown; vaultPath: string };
+    expect(s.textbooks).toEqual([{ name: 'Genki', count: 1 }, { name: 'Quartet I', count: 1 }]);
+    expect(s.vaultPath).toBe(vault);
+  });
+  test('an empty index reports zeros and no textbooks', async () => {
+    const empty = openDb(':memory:');
+    const s = (await (await createApp(empty).request('/api/status')).json()) as { counts: unknown; textbooks: unknown; vaultPath: unknown };
+    expect(s).toMatchObject({ counts: { vocab: 0, grammar: 0, sentence: 0 }, textbooks: [], vaultPath: null });
+    empty.close();
   });
 });

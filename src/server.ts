@@ -43,7 +43,7 @@ async function main(): Promise<void> {
     console.warn(`[server] grammar data not found at ${config.grammarDataPath} (no fallback) — grammar section will be empty`);
   }
 
-  const app = createApp(db, { grammarDataPath: grammarPath });
+  const app = createApp(db, { grammarDataPath: grammarPath, vaultPath: config.vaultPath });
   app.get('/api/*', (c) => c.json({ error: 'not found' }, 404));
   // @hono/node-server's serveStatic treats root/path as cwd-relative; the shell
   // passes an absolute WEB_DIST, so convert (path.relative handles both cases).

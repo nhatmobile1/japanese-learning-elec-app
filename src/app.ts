@@ -3,9 +3,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import { search } from './search.js';
 import { loadGrammarContent, SLUG_RE } from './grammar/load.js';
 import { titleMatchesTerm } from './grammar/match.js';
+import { textbookOf } from './lib/textbook.js';
 
 export interface AppOptions {
   grammarDataPath?: string | null;
+  vaultPath?: string | null;
 }
 
 const ENTRY_COLUMNS =
@@ -69,6 +71,25 @@ function grammarRowToResult(r: GrammarRow) {
     source: r.source,
     jlptLevel: r.jlpt_level,
   };
+}
+
+function textbookCounts(db: DatabaseSync): { name: string; count: number }[] {
+  const rows = db
+    .prepare(
+      `SELECT DISTINCT e.norm_term AS norm_term, e.source_ref AS source_ref
+       FROM entries e JOIN words w ON w.norm_term = e.norm_term AND w.kind = 'vocab'
+       WHERE e.source_type IN ('genki', 'quartet')`,
+    )
+    .all() as { norm_term: string; source_ref: string }[];
+  const byBook = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const name = textbookOf(r.source_ref);
+    if (!byBook.has(name)) byBook.set(name, new Set());
+    byBook.get(name)!.add(r.norm_term);
+  }
+  return [...byBook]
+    .map(([name, terms]) => ({ name, count: terms.size }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
 export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
@@ -178,6 +199,13 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       wordCount: n('SELECT COUNT(*) AS n FROM words'),
       unparsedCount: n('SELECT COUNT(*) AS n FROM unparsed'),
       fileCount: n('SELECT COUNT(DISTINCT file) AS n FROM entries'),
+      counts: {
+        vocab: n(`SELECT COUNT(*) AS n FROM words WHERE kind = 'vocab'`),
+        grammar: n(`SELECT COUNT(*) AS n FROM words WHERE kind = 'grammar'`),
+        sentence: n(`SELECT COUNT(*) AS n FROM entries WHERE kind = 'sentence' AND parent_id IS NULL`),
+      },
+      textbooks: textbookCounts(db),
+      vaultPath: opts.vaultPath ?? null,
     });
   });
 
