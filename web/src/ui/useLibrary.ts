@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { browseSentences, browseWords, grammarPointApi, grammarPointsApi, searchApi, statusApi, wordApi } from '../api';
 import { createLatest, STALE } from '../lib/latest';
+import { appendPage } from '../lib/pages';
 import { canBack, canForward, current, initialNav, navReducer, type Location, type NavAction } from '../lib/nav';
 import { filterPoints, listRequest, type ListRequest } from '../lib/request';
 import {
@@ -60,9 +61,13 @@ function isAbort(err: unknown): boolean {
   return err instanceof DOMException && err.name === 'AbortError';
 }
 
-/** Server data for one list request; `key` is the request's JSON. */
+/**
+ * Server data for one list request; `key` is the request's JSON, `gen` identifies the
+ * first-page fetch it grew from (new on every page-0 load, refetches included).
+ */
 interface ListData {
   key: string;
+  gen: number;
   words: SearchResultWord[];
   sentences: Entry[];
   total: number;
@@ -70,8 +75,8 @@ interface ListData {
   error: string | null;
 }
 
-function emptyData(key: string, error: string | null = null): ListData {
-  return { key, words: [], sentences: [], total: 0, page: 0, error };
+function emptyData(key: string, gen: number, error: string | null = null): ListData {
+  return { key, gen, words: [], sentences: [], total: 0, page: 0, error };
 }
 
 function oneGroup(rows: ListRow[]): ListGroup[] {
@@ -182,6 +187,14 @@ export function useLibrary(): Library {
   const [data, setData] = useState<ListData | null>(null);
   const [loadingMore, setLoadingMore] = useState(false);
   const moreCtrl = useRef<AbortController | null>(null);
+  const listGen = useRef(0);
+
+  /** Abort a next-page load in flight; its page can no longer be appended anywhere. */
+  const cancelMore = useCallback(() => {
+    moreCtrl.current?.abort();
+    moreCtrl.current = null;
+    setLoadingMore(false);
+  }, []);
 
   // Server-backed requests: search (debounced), words and sentences (first page).
   useEffect(() => {
@@ -192,18 +205,22 @@ export function useLibrary(): Library {
         let next: ListData;
         if (req.type === 'search') {
           const words = await searchApi(req.q, req.kind, ctrl.signal, req.textbook);
-          next = { ...emptyData(reqKey), words, total: words.length };
+          next = { ...emptyData(reqKey, ++listGen.current), words, total: words.length };
         } else {
-          next = { ...emptyData(reqKey), ...(await fetchPage(req, 0, ctrl.signal)) };
+          const first = await fetchPage(req, 0, ctrl.signal);
+          next = { ...emptyData(reqKey, ++listGen.current), ...first };
         }
         if (ctrl.signal.aborted) return;
+        // A fresh page 0 replaces the list: a next-page load begun on the old list is void.
+        cancelMore();
         setData(next);
         // Only the request still current when its first page arrives may auto-open; the
         // reducer ignores it when an item is already open (e.g. after Back).
         dispatch({ type: 'auto', open: flatten(buildGroups(req, next, null))[0]?.open ?? null });
       } catch (err) {
         if (ctrl.signal.aborted || isAbort(err)) return;
-        setData(emptyData(reqKey, LOAD_ERROR));
+        cancelMore();
+        setData(emptyData(reqKey, ++listGen.current, LOAD_ERROR));
       }
     };
     const timer = req.type === 'search' ? setTimeout(run, SEARCH_DEBOUNCE_MS) : null;
@@ -211,11 +228,9 @@ export function useLibrary(): Library {
     return () => {
       ctrl.abort();
       if (timer !== null) clearTimeout(timer);
-      moreCtrl.current?.abort();
-      moreCtrl.current = null;
-      setLoadingMore(false);
+      cancelMore();
     };
-  }, [req, reqKey]);
+  }, [req, reqKey, cancelMore]);
 
   // Grammar guide: filtered locally; a new filter result auto-opens its first row.
   useEffect(() => {
@@ -245,30 +260,28 @@ export function useLibrary(): Library {
     const ctrl = new AbortController();
     moreCtrl.current = ctrl;
     setLoadingMore(true);
-    const key = current_.key;
-    const page = current_.page + 1;
-    fetchPage(req, page, ctrl.signal).then(
+    const cursor = { key: current_.key, gen: current_.gen, page: current_.page + 1 };
+    const settle = (): void => {
+      if (moreCtrl.current === ctrl) moreCtrl.current = null;
+      setLoadingMore(false);
+    };
+    fetchPage(req, cursor.page, ctrl.signal).then(
       (more) => {
         if (ctrl.signal.aborted) return;
         setData((d) =>
-          d && d.key === key
-            ? {
-                ...d,
-                page,
-                total: more.total ?? d.total,
-                words: d.words.concat(more.words ?? []),
-                sentences: d.sentences.concat(more.sentences ?? []),
-              }
-            : d,
+          appendPage(d, cursor, (l) => ({
+            ...l,
+            total: more.total ?? l.total,
+            words: l.words.concat(more.words ?? []),
+            sentences: l.sentences.concat(more.sentences ?? []),
+          })),
         );
-        moreCtrl.current = null;
-        setLoadingMore(false);
+        settle();
       },
       (err: unknown) => {
         if (ctrl.signal.aborted || isAbort(err)) return;
-        setData((d) => (d && d.key === key ? { ...d, error: LOAD_ERROR } : d));
-        moreCtrl.current = null;
-        setLoadingMore(false);
+        setData((d) => (d && d.key === cursor.key && d.gen === cursor.gen ? { ...d, error: LOAD_ERROR } : d));
+        settle();
       },
     );
   }, [hasMore, loadingMore, current_, req]);
