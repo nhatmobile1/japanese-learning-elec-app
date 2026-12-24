@@ -7,3 +7,4 @@ dist-electron/
 release/
 build-icon.iconset/
 .playwright-mcp/
+.superpowers/
