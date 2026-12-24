@@ -10,7 +10,7 @@ import {
   type UtilityProcess,
 } from 'electron';
 import { loadBounds, saveBounds, sanitizeBounds, MIN_SIZE } from './bounds.js';
-import { isAllowedExternal } from './external.js';
+import { isSameAppPage, safeExternalUrl } from './external.js';
 import { installContextMenu, installMenu } from './menu.js';
 
 // Spec-pinned config dir: ~/Library/Application Support/japanese-learning-app
@@ -142,8 +142,14 @@ function createWindow(): BrowserWindow {
   w.on('move', saveSoon);
   // Links the page tries to open in a new window go to the allowlist, never into the app.
   w.webContents.setWindowOpenHandler(({ url }) => {
-    if (isAllowedExternal(url)) void shell.openExternal(url);
+    const safe = safeExternalUrl(url);
+    if (safe) shell.openExternal(safe).catch(() => {});
     return { action: 'deny' };
+  });
+  // The window shows the app and nothing else: a dropped file, another site or a link never
+  // replaces it (the preload's bridge would go with it). A reload of the app's own page is allowed.
+  w.webContents.on('will-navigate', (e) => {
+    if (!isSameAppPage(w.webContents.getURL(), e.url)) e.preventDefault();
   });
   // Red button hides (Claude Desktop pattern); App menu Quit really quits.
   w.on('close', (e) => {
@@ -205,7 +211,8 @@ if (!app.requestSingleInstanceLock()) {
 
   // The page is untrusted: the allowlist is enforced here, whatever the preload does.
   ipcMain.on('open-external', (_e, url: unknown) => {
-    if (typeof url === 'string' && isAllowedExternal(url)) void shell.openExternal(url);
+    const safe = typeof url === 'string' ? safeExternalUrl(url) : null;
+    if (safe) shell.openExternal(safe).catch(() => {});
   });
 
   ipcMain.on('set-appearance', (_e, mode: unknown) => {
