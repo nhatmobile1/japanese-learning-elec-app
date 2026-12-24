@@ -40,6 +40,8 @@ export interface Tokens extends BaseTokens {
   side: string; chrome: string; ink2: string; chromeText: string; line2: string;
   sel: string; selInk: string; selIdle: string; selIdleInk: string;
   field: string; placeholder: string; mark: string;
+  /** Focus ring: accent at 55% over content, strengthened until it reaches 3:1 on every pane and chrome tint. */
+  focus: string;
   n5: string; n4: string; n3: string; n2: string; n1: string;
 }
 
@@ -73,13 +75,19 @@ export function contrast(fg: string, bg: string): number {
 }
 
 const MIN = 4.5;
-/** Move `color` toward `toward` in 5% steps until it reaches 4.5:1 on every background. */
-function nudge(color: string, toward: string, ...backs: string[]): string {
+/** Non-text contrast (WCAG 1.4.11): focus indicators and other graphics. */
+const MIN_GRAPHIC = 3;
+/** Move `color` toward `toward` in 5% steps until it reaches `min`:1 on every background. */
+function nudgeTo(min: number, color: string, toward: string, ...backs: string[]): string {
   for (let w = 1; w >= 0; w -= 0.05) {
     const c = mix(color, toward, w);
-    if (backs.every((bg) => contrast(c, bg) >= MIN)) return c;
+    if (backs.every((bg) => contrast(c, bg) >= min)) return c;
   }
   return toward;
+}
+/** Move `color` toward `toward` in 5% steps until it reaches 4.5:1 on every background. */
+function nudge(color: string, toward: string, ...backs: string[]): string {
+  return nudgeTo(MIN, color, toward, ...backs);
 }
 
 export function deriveTokens(base: BaseTokens, theme: Theme): Tokens {
@@ -105,6 +113,7 @@ export function deriveTokens(base: BaseTokens, theme: Theme): Tokens {
     field,
     placeholder: nudge(muted, ink, field),
     mark,
+    focus: nudgeTo(MIN_GRAPHIC, mix(accent, content, 0.55), accent, content, bg, side, chrome),
     n5: jl(j.n5), n4: jl(j.n4), n3: jl(j.n3), n2: jl(j.n2), n1: jl(j.n1),
   };
 }

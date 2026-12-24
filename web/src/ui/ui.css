@@ -3,7 +3,7 @@
  * Colours come only from the custom properties appearance.ts sets on <html>
  * (cssVars: --bg --content --ink --muted --line --accent --accent2 --side
  * --chrome --ink2 --chrome-text --line2 --sel --sel-ink --sel-idle
- * --sel-idle-ink --field --placeholder --mark --n5 … --n1).
+ * --sel-idle-ink --field --placeholder --mark --focus --n5 … --n1).
  * --chrome-text is the muted text colour on the sidebar and toolbar tints;
  * --ink2 is secondary text on --content / --bg.
  * Later tasks append their own labelled sections at the end.
@@ -303,8 +303,9 @@ button {
 
 /* ===== Focus rings ===== */
 
-:is(button, a[href], summary):focus-visible {
-  outline: 2px solid var(--accent);
+/* Design §10: 3px, accent at 55% (--focus is that mix, strengthened to 3:1 on every pane). */
+:is(button, a[href], summary, input, select):focus-visible {
+  outline: 3px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -359,33 +360,326 @@ h1.tb-title {
   content: '\00a0'; /* keep the two-line title's height while the count loads */
 }
 
-/* ===== Temporary list and detail placeholders (Task 10; replaced in Tasks 11–14) ===== */
+/* ===== Temporary detail placeholder (Task 10; replaced in Tasks 12–14) ===== */
 
-.tmp-list {
-  flex: 1;
-  margin: 0;
-  padding: 6px 8px;
-  overflow-y: auto;
-  list-style: none;
+.tmp-detail {
+  padding: 12px 18px;
+  color: var(--ink2);
 }
 
-.tmp-list button {
+/* ===== List pane: search field (Task 11) ===== */
+
+.list-search {
+  flex: none;
+  padding: 10px 10px 6px;
+}
+
+.search {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search > svg {
+  position: absolute;
+  left: 8px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.search input {
   width: 100%;
-  padding: 3px 8px;
+  height: 28px;
+  margin: 0;
+  padding: 0 26px 0 27px;
+  font: 13px var(--ui);
+  color: var(--ink);
+  background: var(--field);
+  border: 1px solid var(--line2);
+  border-radius: 7px;
+}
+
+.search input::placeholder {
+  color: var(--placeholder);
+  opacity: 1;
+}
+
+.search .clear {
+  position: absolute;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
   border: 0;
-  border-radius: 5px;
-  background: transparent;
-  text-align: left;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--field);
   cursor: default;
 }
 
-.tmp-list button[aria-current='true'] {
+/* ===== List pane: scope bar and list header (Task 11) ===== */
+
+.scope {
+  flex: none;
+  padding: 0 10px 8px;
+}
+
+.scope .seg {
+  display: flex;
+}
+
+.scope .seg button {
+  flex: 1;
+  padding: 2px 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* Opaque and above the list: in Chromium a row scrolled under a sticky group header can paint a few px past the list's top edge. */
+.list-h {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 27px;
+  padding: 3px 18px 4px 12px;
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--bg);
+  border-bottom: 1px solid var(--line);
+}
+
+/* The pop-up and the plain label share one metric so the header never shifts between them. */
+.list-title,
+.list-pop select {
+  padding: 2px 6px;
+  font: 600 11px/1.4 var(--ui);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.list-pop {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.list-pop select {
+  field-sizing: content; /* as wide as the chosen option, so the chevron sits beside it */
+  min-width: 0;
+  max-width: 220px;
+  margin: 0;
+  padding-right: 18px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  appearance: none;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  cursor: default;
+}
+
+.list-pop svg {
+  position: absolute;
+  right: 6px;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.list-count {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ===== List pane: rows and groups (Task 11) ===== */
+
+/* One tab stop; its focus shows as the selected row's solid fill, never as a ring. */
+.list {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0 8px 10px; /* no top padding: sticky group headers must sit flush with the top edge */
+  overflow-y: auto;
+  list-style: none;
+  outline: none;
+}
+
+.list > :first-child {
+  margin-top: 4px;
+}
+
+/* Keyboard scrolling keeps the selected row clear of the sticky group header. */
+.list.grouped {
+  scroll-padding-top: 30px;
+}
+
+.grp-h {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 -8px;
+  padding: 10px 18px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--bg);
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 10px;
+  padding: 7px 10px 8px;
+  border-radius: 6px;
+  cursor: default;
+}
+
+.row + .row::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 10px;
+  right: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.row[aria-selected='true']::before,
+.row[aria-selected='true'] + .row::before {
+  display: none;
+}
+
+.row .l1 {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The term keeps its full width (the reading gives way instead) unless it alone exceeds the line. */
+.row .term {
+  flex: none;
+  max-width: 100%;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row .reading {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--accent);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row .gloss {
+  grid-column: 1;
+  font-size: 12.5px;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.row .gdesc {
+  grid-column: 1;
+  display: -webkit-box;
+  font-size: 12.5px;
+  color: var(--ink2);
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.row .meta {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.row .meta:empty {
+  display: none;
+}
+
+/* Tags: the outline is the tag colour at 55%, drawn by ::after so no colour is mixed in CSS. */
+.tag {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  padding: 4px 6px 3px;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  color: var(--accent2);
+  white-space: nowrap;
+  border-radius: 3px;
+}
+
+.tag::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 1px solid currentColor;
+  border-radius: inherit;
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.tag.n5 { color: var(--n5); }
+.tag.n4 { color: var(--n4); }
+.tag.n3 { color: var(--n3); }
+.tag.n2 { color: var(--n2); }
+.tag.n1 { color: var(--n1); }
+.tag.lesson { color: var(--accent); }
+
+.empty-list {
+  padding: 28px 18px;
+  color: var(--muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.sentinel {
+  height: 1px;
+}
+
+/* ===== List pane: selection (Task 11) ===== */
+
+/*
+ * Grey while focus is elsewhere or the window is inactive; the accent fill only while the
+ * list or the search field has focus. Every piece of text and every tag in the selected row
+ * takes the row's ink (the only pairs the contrast test guarantees). No hover rule on rows.
+ */
+.row[aria-selected='true'] {
   background: var(--sel-idle);
   color: var(--sel-idle-ink);
 }
 
-.tmp-note,
-.tmp-detail {
-  padding: 12px 18px;
-  color: var(--ink2);
+.row[aria-selected='true'] :is(.reading, .gloss, .gdesc, .meta, .tag) {
+  color: inherit;
+}
+
+:root:not(.win-inactive) :is(.list:focus, .listpane:has(.search input:focus)) .row[aria-selected='true'] {
+  background: var(--sel);
+  color: var(--sel-ink);
 }

@@ -15,8 +15,8 @@ test('mix and contrast', () => {
 });
 test('cssVars names every token in kebab-case', () => {
   const vars = cssVars(deriveTokens(PALETTES.ruri.light, 'light'));
-  expect(Object.keys(vars)).toHaveLength(24);
-  for (const k of ['--chrome-text', '--sel-idle-ink', '--accent2', '--n5']) expect(vars).toHaveProperty(k);
+  expect(Object.keys(vars)).toHaveLength(25);
+  for (const k of ['--chrome-text', '--sel-idle-ink', '--accent2', '--n5', '--focus']) expect(vars).toHaveProperty(k);
   expect(vars['--bg']).toBe('#f1f4f9');
 });
 const PAIRS: [keyof Tokens, keyof Tokens][] = [
@@ -30,5 +30,7 @@ describe.each(PALETTE_IDS.flatMap((id) => (['light', 'dark'] as const).map((th) 
   const t = deriveTokens(PALETTES[id][th], th);
   test.each(PAIRS)('%s on %s ≥ 4.5', (fg, bg) => expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5));
   test('sidebar icons (graphics, not text) reach 3:1', () => expect(contrast(t.accent, t.side)).toBeGreaterThanOrEqual(3));
+  test.each(['content', 'bg', 'side', 'chrome'] as const)('focus ring on %s reaches 3:1', (bg) =>
+    expect(contrast(t.focus, t[bg])).toBeGreaterThanOrEqual(3));
   test('base values pass through untouched', () => expect(t).toMatchObject(PALETTES[id][th]));
 });
