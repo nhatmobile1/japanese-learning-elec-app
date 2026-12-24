@@ -21,6 +21,9 @@ export interface Entry {
   source_type: string;
   source_ref: string;
   section: string | null;
+  file: string;
+  line: number;
+  norm_term: string | null;
   children?: Entry[];
   /** Set when this line is nested under another entry (an example phrase under a word). */
   parent?: { id: number; raw: string; source_ref: string } | null;

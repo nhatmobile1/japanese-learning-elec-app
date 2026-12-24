@@ -1,0 +1,254 @@
+/** Pure view models: server responses → list rows, groups and occurrence labels. */
+import type { Entry, GrammarPointSummary, SearchResultWord } from '../types';
+import { cleanGloss, formatDate, formatMonth, isIsoDate, sourceLabel, splitLine, textbookTags } from './content';
+
+export interface WordRef {
+  normTerm: string | null;
+  term: string;
+  reading: string | null;
+  gloss: string | null;
+  kind: string;
+  sources: { sourceType: string; sourceRef: string }[];
+  lessonCount: number;
+}
+export type OpenItem = { type: 'word'; word: WordRef } | { type: 'grammar-point'; slug: string };
+
+export function openKey(o: OpenItem): string {
+  return o.type === 'word' ? 'w:' + (o.word.normTerm ?? o.word.term) : 'g:' + o.slug;
+}
+
+export interface ListRow {
+  key: string;
+  open: OpenItem;
+  term: string;
+  reading: string | null;
+  gloss: string;
+  tag: string | null;
+  meta: string | null;
+  level: string | null;
+  lesson: boolean;
+  long: boolean;
+}
+export interface ListGroup {
+  title: string | null;
+  rows: ListRow[];
+}
+
+const FULL_MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+const LONG_TERM = 9;
+
+function wordMeta(r: SearchResultWord): string | null {
+  if (r.lessonCount > 1) return `${r.lessonCount} lessons`;
+  if (r.lessonCount === 1) {
+    const d = r.sources.find((s) => s.sourceType === 'lesson' && isIsoDate(s.sourceRef));
+    return d ? formatMonth(d.sourceRef) : '1 lesson';
+  }
+  return null;
+}
+
+export function wordRow(r: SearchResultWord): ListRow {
+  const open: OpenItem =
+    r.kind === 'grammar-point' && r.slug
+      ? { type: 'grammar-point', slug: r.slug }
+      : {
+          type: 'word',
+          word: {
+            normTerm: r.normTerm,
+            term: r.term,
+            reading: r.reading,
+            gloss: r.gloss,
+            kind: r.kind,
+            sources: r.sources,
+            lessonCount: r.lessonCount,
+          },
+        };
+  const tags = textbookTags(r.sources);
+  return {
+    key: openKey(open),
+    open,
+    term: r.term,
+    reading: r.reading && r.reading !== r.term ? r.reading : null,
+    gloss: cleanGloss(r.gloss).text,
+    tag: tags.length ? tags[0] + (tags.length > 1 ? ` +${tags.length - 1}` : '') : null,
+    meta: wordMeta(r),
+    level: null,
+    lesson: false,
+    long: r.term.length > LONG_TERM,
+  };
+}
+
+export function sentenceRow(e: Entry): ListRow {
+  const parts = splitLine(e.raw);
+  const term = e.term ?? parts.ja;
+  const open: OpenItem = {
+    type: 'word',
+    word: {
+      normTerm: e.norm_term,
+      term,
+      reading: e.reading,
+      gloss: e.gloss,
+      kind: e.kind,
+      sources: [{ sourceType: e.source_type, sourceRef: e.source_ref }],
+      lessonCount: e.source_type === 'lesson' ? 1 : 0,
+    },
+  };
+  return {
+    key: 'e' + e.id,
+    open,
+    term,
+    reading: e.reading && e.reading !== term ? e.reading : null,
+    gloss: cleanGloss(e.gloss ?? parts.en).text,
+    tag: null,
+    meta: isIsoDate(e.source_ref) ? formatDate(e.source_ref) : null,
+    level: null,
+    lesson: false,
+    long: term.length > LONG_TERM,
+  };
+}
+
+export function grammarRow(p: GrammarPointSummary): ListRow {
+  const open: OpenItem = { type: 'grammar-point', slug: p.slug };
+  return {
+    key: openKey(open),
+    open,
+    term: p.title,
+    reading: null,
+    gloss: p.description,
+    tag: null,
+    meta: null,
+    level: p.jlptLevel,
+    lesson: p.source === 'lessons',
+    long: p.title.length > LONG_TERM,
+  };
+}
+
+const SEARCH_GROUPS: { title: string; kinds: string[] }[] = [
+  { title: 'Words', kinds: ['vocab', 'grammar'] },
+  { title: 'Grammar guide', kinds: ['grammar-point'] },
+  { title: 'Sentences', kinds: ['sentence'] },
+];
+
+export function groupSearch(results: SearchResultWord[]): ListGroup[] {
+  return SEARCH_GROUPS.map((g) => ({
+    title: g.title,
+    rows: results.filter((r) => g.kinds.includes(r.kind)).map(wordRow),
+  })).filter((g) => g.rows.length > 0);
+}
+
+/** Split "Genki L07" into textbook "Genki" and chapter order (G = 0, L7 = 7). */
+function parseChapter(ref: string): { book: string; chapter: number } | null {
+  const m = /^(.*\S)\s+(?:L0*(\d+)|(G))$/.exec(ref);
+  if (!m) return null;
+  return { book: m[1], chapter: m[3] ? 0 : Number(m[2]) };
+}
+
+function chapterTitle(n: number): string {
+  return n === 0 ? 'Greetings' : `Lesson ${n}`;
+}
+
+function pushGrouped(groups: ListGroup[], title: string, row: ListRow): void {
+  const last = groups[groups.length - 1];
+  if (last && last.title === title) last.rows.push(row);
+  else groups.push({ title, rows: [row] });
+}
+
+export function groupByChapter(results: SearchResultWord[], textbook: string | null): ListGroup[] {
+  const groups: ListGroup[] = [];
+  for (const r of results) {
+    const row = wordRow(r);
+    let title: string;
+    if (textbook) {
+      const chapters = r.sources
+        .filter((s) => s.sourceType !== 'lesson')
+        .map((s) => parseChapter(s.sourceRef))
+        .filter((c): c is { book: string; chapter: number } => c !== null && c.book === textbook)
+        .map((c) => c.chapter);
+      title = chapters.length ? chapterTitle(Math.min(...chapters)) : 'Other';
+    } else {
+      title = textbookTags(r.sources)[0] ?? 'Not in a textbook';
+    }
+    pushGrouped(groups, title, row);
+  }
+  return groups;
+}
+
+export function groupByMonth(entries: Entry[]): ListGroup[] {
+  const groups: ListGroup[] = [];
+  for (const e of entries) {
+    const m = /^(\d{4})-(\d{2})/.exec(e.source_ref);
+    const title = m ? `${FULL_MONTHS[Number(m[2]) - 1]} ${m[1]}` : 'Undated';
+    pushGrouped(groups, title, sentenceRow(e));
+  }
+  return groups;
+}
+
+export type OccurrenceRef =
+  | { kind: 'date'; text: string }
+  | { kind: 'tag'; text: string; section: string | null };
+
+export function occurrenceRef(e: Pick<Entry, 'source_type' | 'source_ref' | 'section'>): OccurrenceRef {
+  if (e.source_type === 'lesson' && isIsoDate(e.source_ref)) {
+    return { kind: 'date', text: formatDate(e.source_ref) };
+  }
+  const section = e.section ? e.section.split(' (')[0].trim() || null : null;
+  return { kind: 'tag', text: sourceLabel(e.source_ref), section };
+}
+
+function isPlain(e: Entry, term: string): boolean {
+  if ((e.children && e.children.length > 0) || e.parent) return false;
+  const ja = splitLine(e.raw).ja.replace(/（[^）]*）/g, '').replace(/\s+/g, '');
+  return ja === term;
+}
+
+export function foldLessons(term: string, lessons: Entry[]): { folded: boolean; dates: string[]; notes: Entry[] } {
+  const plain = lessons.filter((e) => isPlain(e, term));
+  if (plain.length <= 2) return { folded: false, dates: [], notes: lessons };
+  return {
+    folded: true,
+    dates: plain.map((e) => e.source_ref),
+    notes: lessons.filter((e) => !isPlain(e, term)),
+  };
+}
+
+export function distinctTextbook(occurrences: Entry[]): Entry[] {
+  const seen = new Set<string>();
+  const out: Entry[] = [];
+  for (const e of occurrences) {
+    if (e.source_type === 'lesson') continue;
+    const label = sourceLabel(e.source_ref);
+    if (seen.has(label)) continue;
+    seen.add(label);
+    out.push(e);
+  }
+  return out;
+}
+
+export function markParts(text: string, term: string): { text: string; hit: boolean }[] {
+  if (!term) return [{ text, hit: false }];
+  const parts: { text: string; hit: boolean }[] = [];
+  let i = 0;
+  while (i < text.length) {
+    const j = text.indexOf(term, i);
+    if (j < 0) {
+      parts.push({ text: text.slice(i), hit: false });
+      break;
+    }
+    if (j > i) parts.push({ text: text.slice(i, j), hit: false });
+    parts.push({ text: term, hit: true });
+    i = j + term.length;
+  }
+  return parts.length ? parts : [{ text, hit: false }];
+}
+
+export function sourceFile(occurrences: Entry[]): string | null {
+  const lessons = occurrences
+    .filter((e) => e.source_type === 'lesson')
+    .sort((a, b) => (a.source_ref < b.source_ref ? 1 : a.source_ref > b.source_ref ? -1 : 0));
+  if (lessons.length) return lessons[0].file;
+  const tb = occurrences.find((e) => e.source_type !== 'lesson');
+  return tb ? tb.file : null;
+}
