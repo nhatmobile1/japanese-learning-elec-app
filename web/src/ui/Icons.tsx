@@ -5,7 +5,7 @@ interface IconProps {
 }
 
 /** Stroke width in screen pixels, whatever the icon's drawing grid or rendered size. */
-const STROKE_PX = 1.5;
+const STROKE_PX = 1.4;
 
 /**
  * Shared frame for every icon: outline drawing in currentColor, decorative only.
@@ -105,8 +105,9 @@ export function ExternalIcon({ size }: IconProps): JSX.Element {
 export function GearIcon({ size }: IconProps): JSX.Element {
   return (
     <Icon size={size} grid={16}>
-      <circle cx="8" cy="8" r="2.1" />
-      <path d="M8 1.8v1.7M8 12.5v1.7M1.8 8h1.7M12.5 8h1.7M3.6 3.6l1.2 1.2M11.2 11.2l1.2 1.2M12.4 3.6l-1.2 1.2M4.8 11.2l-1.2 1.2" />
+      {/* Eight-tooth wheel: valleys on r 4.7, tooth tops on r 6.3, hub r 2. */}
+      <path d="M6.86 3.44L7.01 1.78A6.3 6.3 0 0 1 8.99 1.78L9.14 3.44A4.7 4.7 0 0 1 10.42 3.97L11.7 2.9A6.3 6.3 0 0 1 13.1 4.3L12.03 5.58A4.7 4.7 0 0 1 12.56 6.86L14.22 7.01A6.3 6.3 0 0 1 14.22 8.99L12.56 9.14A4.7 4.7 0 0 1 12.03 10.42L13.1 11.7A6.3 6.3 0 0 1 11.7 13.1L10.42 12.03A4.7 4.7 0 0 1 9.14 12.56L8.99 14.22A6.3 6.3 0 0 1 7.01 14.22L6.86 12.56A4.7 4.7 0 0 1 5.58 12.03L4.3 13.1A6.3 6.3 0 0 1 2.9 11.7L3.97 10.42A4.7 4.7 0 0 1 3.44 9.14L1.78 8.99A6.3 6.3 0 0 1 1.78 7.01L3.44 6.86A4.7 4.7 0 0 1 3.97 5.58L2.9 4.3A6.3 6.3 0 0 1 4.3 2.9L5.58 3.97A4.7 4.7 0 0 1 6.86 3.44Z" />
+      <circle cx="8" cy="8" r="2" />
     </Icon>
   );
 }

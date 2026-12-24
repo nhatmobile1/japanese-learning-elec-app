@@ -74,3 +74,11 @@ export interface GrammarDetailResponse {
   content: { content: GrammarContentBlock[] } | null;
   lessonNotes: { normTerm: string; term: string; reading: string | null; gloss: string | null; kind: string }[];
 }
+
+export interface Status {
+  entryCount: number;
+  wordCount: number;
+  counts: { vocab: number; grammar: number; sentence: number };
+  textbooks: { name: string; count: number }[];
+  vaultPath: string | null;
+}

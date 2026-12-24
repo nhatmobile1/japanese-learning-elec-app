@@ -1,0 +1,338 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
+import { browseSentences, browseWords, grammarPointApi, grammarPointsApi, searchApi, statusApi, wordApi } from '../api';
+import { createLatest, STALE } from '../lib/latest';
+import { canBack, canForward, current, initialNav, navReducer, type Location, type NavAction } from '../lib/nav';
+import { filterPoints, listRequest, type ListRequest } from '../lib/request';
+import {
+  grammarRow,
+  groupByChapter,
+  groupByMonth,
+  groupSearch,
+  openKey,
+  wordRow,
+  type ListGroup,
+  type ListRow,
+  type OpenItem,
+} from '../lib/viewModel';
+import type {
+  Entry,
+  GrammarDetailResponse,
+  GrammarPointSummary,
+  SearchResultWord,
+  Status,
+  WordResponse,
+} from '../types';
+
+export interface Library {
+  loc: Location;
+  dispatch: (a: NavAction) => void;
+  canBack: boolean;
+  canForward: boolean;
+  status: Status | null;
+  /** Total number of grammar points (Grammar guide), null until loaded. */
+  guideCount: number | null;
+  list: {
+    groups: ListGroup[];
+    rows: ListRow[];
+    count: string;
+    loading: boolean;
+    error: string | null;
+    hasMore: boolean;
+    loadMore: () => void;
+  };
+  categories: string[];
+  detail: {
+    open: OpenItem | null;
+    word: WordResponse | null;
+    point: GrammarDetailResponse | null;
+    loading: boolean;
+    error: string | null;
+  };
+}
+
+const LOAD_ERROR = 'Couldn’t load — is the server running?';
+const SEARCH_DEBOUNCE_MS = 100;
+const PAGE_SIZE = 100;
+
+const num = (n: number): string => n.toLocaleString('en-US');
+
+function isAbort(err: unknown): boolean {
+  return err instanceof DOMException && err.name === 'AbortError';
+}
+
+/** Server data for one list request; `key` is the request's JSON. */
+interface ListData {
+  key: string;
+  words: SearchResultWord[];
+  sentences: Entry[];
+  total: number;
+  page: number;
+  error: string | null;
+}
+
+function emptyData(key: string, error: string | null = null): ListData {
+  return { key, words: [], sentences: [], total: 0, page: 0, error };
+}
+
+function oneGroup(rows: ListRow[]): ListGroup[] {
+  return rows.length ? [{ title: null, rows }] : [];
+}
+
+function buildGroups(req: ListRequest, data: ListData | null, points: GrammarPointSummary[] | null): ListGroup[] {
+  switch (req.type) {
+    case 'guide':
+      return points ? oneGroup(filterPoints(points, req).map(grammarRow)) : [];
+    case 'search':
+      if (!data) return [];
+      return req.kind === 'all' && req.textbook === null ? groupSearch(data.words) : oneGroup(data.words.map(wordRow));
+    case 'words':
+      if (!data) return [];
+      return req.sort === 'chapter' ? groupByChapter(data.words, req.textbook) : oneGroup(data.words.map(wordRow));
+    case 'sentences':
+      return data ? groupByMonth(data.sentences) : [];
+  }
+}
+
+/** True when `key` is an earlier search in the same scope as `req`, i.e. only the typed query differs. */
+function sameSearchScope(key: string, req: ListRequest): boolean {
+  const prev = JSON.parse(key) as ListRequest;
+  return prev.type === 'search' && req.type === 'search' && prev.kind === req.kind && prev.textbook === req.textbook;
+}
+
+function flatten(groups: ListGroup[]): ListRow[] {
+  return groups.flatMap((g) => g.rows);
+}
+
+function buildCount(req: ListRequest, data: ListData | null, points: GrammarPointSummary[] | null, shown: number): string {
+  switch (req.type) {
+    case 'guide':
+      return points ? `${num(shown)} of ${num(points.length)}` : '';
+    case 'search':
+      return data ? `${num(data.words.length)} found` : '';
+    case 'words':
+      return data ? `${num(data.total)} words` : '';
+    case 'sentences':
+      return data ? `${num(data.total)} sentences` : '';
+  }
+}
+
+/** Fetch one page of a paged request (`words` or `sentences`). */
+async function fetchPage(req: ListRequest, page: number, signal: AbortSignal): Promise<Partial<ListData>> {
+  if (req.type === 'words') {
+    const r = await browseWords(req.kind, req.sort, page, signal, req.textbook);
+    return { words: r.results, total: r.total };
+  }
+  const r = await browseSentences(page, signal);
+  return { sentences: r.results, total: r.total };
+}
+
+/** Detail fetch target derived from the open item; null when there is nothing to fetch. */
+function detailTarget(open: OpenItem | null): { word: string } | { slug: string } | null {
+  if (!open) return null;
+  if (open.type === 'grammar-point') return { slug: open.slug };
+  return open.word.normTerm === null ? null : { word: open.word.normTerm };
+}
+
+interface DetailData {
+  key: string;
+  word: WordResponse | null;
+  point: GrammarDetailResponse | null;
+  error: string | null;
+}
+
+/** Navigation state, the list for the current location, and detail data for the open item. */
+export function useLibrary(): Library {
+  const [nav, dispatch] = useReducer(navReducer, initialNav);
+  const loc = current(nav);
+
+  // ---- Status and grammar points: fetched once on mount ----
+  const [status, setStatus] = useState<Status | null>(null);
+  const [points, setPoints] = useState<GrammarPointSummary[] | null>(null);
+  const [pointsError, setPointsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    statusApi(ctrl.signal).then(
+      (s) => {
+        if (!ctrl.signal.aborted) setStatus(s);
+      },
+      () => {
+        /* the sidebar simply shows no counts */
+      },
+    );
+    grammarPointsApi(ctrl.signal).then(
+      (p) => {
+        if (!ctrl.signal.aborted) setPoints(p);
+      },
+      (err: unknown) => {
+        if (!ctrl.signal.aborted && !isAbort(err)) setPointsError(LOAD_ERROR);
+      },
+    );
+    return () => ctrl.abort();
+  }, []);
+
+  const categories = useMemo(
+    () => (points ? [...new Set(points.flatMap((p) => p.categories))].sort((a, b) => a.localeCompare(b)) : []),
+    [points],
+  );
+
+  // ---- List ----
+  const reqKey = JSON.stringify(listRequest(loc));
+  const req = useMemo(() => JSON.parse(reqKey) as ListRequest, [reqKey]);
+  const [data, setData] = useState<ListData | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const moreCtrl = useRef<AbortController | null>(null);
+
+  // Server-backed requests: search (debounced), words and sentences (first page).
+  useEffect(() => {
+    if (req.type === 'guide') return;
+    const ctrl = new AbortController();
+    const run = async (): Promise<void> => {
+      try {
+        let next: ListData;
+        if (req.type === 'search') {
+          const words = await searchApi(req.q, req.kind, ctrl.signal, req.textbook);
+          next = { ...emptyData(reqKey), words, total: words.length };
+        } else {
+          next = { ...emptyData(reqKey), ...(await fetchPage(req, 0, ctrl.signal)) };
+        }
+        if (ctrl.signal.aborted) return;
+        setData(next);
+        // Only the request still current when its first page arrives may auto-open; the
+        // reducer ignores it when an item is already open (e.g. after Back).
+        dispatch({ type: 'auto', open: flatten(buildGroups(req, next, null))[0]?.open ?? null });
+      } catch (err) {
+        if (ctrl.signal.aborted || isAbort(err)) return;
+        setData(emptyData(reqKey, LOAD_ERROR));
+      }
+    };
+    const timer = req.type === 'search' ? setTimeout(run, SEARCH_DEBOUNCE_MS) : null;
+    if (timer === null) void run();
+    return () => {
+      ctrl.abort();
+      if (timer !== null) clearTimeout(timer);
+      moreCtrl.current?.abort();
+      moreCtrl.current = null;
+      setLoadingMore(false);
+    };
+  }, [req, reqKey]);
+
+  // Grammar guide: filtered locally; a new filter result auto-opens its first row.
+  useEffect(() => {
+    if (req.type !== 'guide' || !points) return;
+    dispatch({ type: 'auto', open: flatten(buildGroups(req, null, points))[0]?.open ?? null });
+  }, [req, points]);
+
+  const current_ = req.type === 'guide' ? null : data && data.key === reqKey ? data : null;
+  // While the user types, keep showing the previous search's results until the new ones arrive
+  // rather than flashing an empty list. Any other change (section, sort) never shows old rows.
+  const shownData =
+    req.type === 'guide' ? null : (current_ ?? (data && sameSearchScope(data.key, req) ? data : null));
+  const groups = useMemo(() => buildGroups(req, shownData, points), [req, shownData, points]);
+  const rows = useMemo(() => flatten(groups), [groups]);
+  const count = buildCount(req, shownData, points, rows.length);
+
+  const paged = req.type === 'words' || req.type === 'sentences';
+  const loaded = current_ ? (req.type === 'sentences' ? current_.sentences.length : current_.words.length) : 0;
+  const hasMore = paged && current_ !== null && current_.error === null && loaded < current_.total;
+
+  const listError = req.type === 'guide' ? (points ? null : pointsError) : (current_?.error ?? null);
+  const listLoading =
+    req.type === 'guide' ? points === null && pointsError === null : current_ === null || loadingMore;
+
+  const loadMore = useCallback(() => {
+    if (!hasMore || loadingMore || !current_ || moreCtrl.current) return;
+    const ctrl = new AbortController();
+    moreCtrl.current = ctrl;
+    setLoadingMore(true);
+    const key = current_.key;
+    const page = current_.page + 1;
+    fetchPage(req, page, ctrl.signal).then(
+      (more) => {
+        if (ctrl.signal.aborted) return;
+        setData((d) =>
+          d && d.key === key
+            ? {
+                ...d,
+                page,
+                total: more.total ?? d.total,
+                words: d.words.concat(more.words ?? []),
+                sentences: d.sentences.concat(more.sentences ?? []),
+              }
+            : d,
+        );
+        moreCtrl.current = null;
+        setLoadingMore(false);
+      },
+      (err: unknown) => {
+        if (ctrl.signal.aborted || isAbort(err)) return;
+        setData((d) => (d && d.key === key ? { ...d, error: LOAD_ERROR } : d));
+        moreCtrl.current = null;
+        setLoadingMore(false);
+      },
+    );
+  }, [hasMore, loadingMore, current_, req]);
+
+  // Abort an in-flight page on unmount.
+  useEffect(() => () => moreCtrl.current?.abort(), []);
+
+  // ---- Detail ----
+  const open = loc.open;
+  const detailKey = open ? openKey(open) : null;
+  const target = detailTarget(open);
+  const targetWord = target && 'word' in target ? target.word : null;
+  const targetSlug = target && 'slug' in target ? target.slug : null;
+  const [latest] = useState(createLatest);
+  const [detailData, setDetailData] = useState<DetailData | null>(null);
+
+  useEffect(() => {
+    if (detailKey === null || (targetWord === null && targetSlug === null)) return;
+    const ctrl = new AbortController();
+    const key = detailKey;
+    const load: Promise<Omit<DetailData, 'key' | 'error'>> =
+      targetWord !== null
+        ? wordApi(targetWord, ctrl.signal).then((word) => ({ word, point: null }))
+        : grammarPointApi(targetSlug as string, ctrl.signal).then((point) => ({ word: null, point }));
+    latest(load).then(
+      (res) => {
+        if (res === STALE || ctrl.signal.aborted) return;
+        setDetailData({ key, ...res, error: null });
+      },
+      (err: unknown) => {
+        if (ctrl.signal.aborted || isAbort(err)) return;
+        setDetailData({ key, word: null, point: null, error: LOAD_ERROR });
+      },
+    );
+    return () => ctrl.abort();
+  }, [detailKey, targetWord, targetSlug, latest]);
+
+  // Data for any other key is never shown, so a key change clears word/point immediately.
+  const detailCurrent = detailData && detailData.key === detailKey ? detailData : null;
+  const fetchable = target !== null;
+
+  return {
+    loc,
+    dispatch,
+    canBack: canBack(nav),
+    canForward: canForward(nav),
+    status,
+    guideCount: points ? points.length : null,
+    list: {
+      groups,
+      rows,
+      count,
+      loading: listLoading,
+      error: listError,
+      hasMore,
+      loadMore,
+    },
+    categories,
+    detail: {
+      open,
+      word: detailCurrent?.word ?? null,
+      point: detailCurrent?.point ?? null,
+      loading: fetchable && detailCurrent === null,
+      error: detailCurrent?.error ?? null,
+    },
+  };
+}

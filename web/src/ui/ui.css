@@ -215,19 +215,6 @@ button {
   display: none;
 }
 
-/* The top 52px band (traffic lights) drags the window and stays put while the list scrolls. */
-.sidebar::before {
-  content: '';
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  flex: none;
-  height: 52px;
-  margin: 0 -8px;
-  background: var(--side);
-  -webkit-app-region: drag;
-}
-
 .sidebar :is(button, input, select, a, [role='button'], [tabindex]) {
   -webkit-app-region: no-drag;
 }
@@ -264,7 +251,7 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
-.side-item[aria-current='true'],
+.side-item[aria-current='page'],
 .side-item[aria-expanded='true'] {
   background: var(--sel-idle);
   color: var(--sel-idle-ink);
@@ -329,4 +316,76 @@ button {
       background-color 120ms ease,
       color 120ms ease;
   }
+}
+
+/* ===== Sidebar drag band and items (Task 10) ===== */
+
+/* The top 52px band (traffic lights) drags the window and stays put while the sidebar scrolls. */
+.side-drag {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  flex: none;
+  height: 52px;
+  margin: 0 -8px;
+  background: var(--side);
+  -webkit-app-region: drag;
+}
+
+.side-item {
+  color: var(--ink);
+}
+
+.side-label {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.side-item .n {
+  flex: none;
+  padding-left: 6px;
+}
+
+/* ===== Toolbar title (Task 10) ===== */
+
+h1.tb-title {
+  margin: 0;
+  color: var(--ink);
+}
+
+.tb-sub:empty::before {
+  content: '\00a0'; /* keep the two-line title's height while the count loads */
+}
+
+/* ===== Temporary list and detail placeholders (Task 10; replaced in Tasks 11–14) ===== */
+
+.tmp-list {
+  flex: 1;
+  margin: 0;
+  padding: 6px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.tmp-list button {
+  width: 100%;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  text-align: left;
+  cursor: default;
+}
+
+.tmp-list button[aria-current='true'] {
+  background: var(--sel-idle);
+  color: var(--sel-idle-ink);
+}
+
+.tmp-note,
+.tmp-detail {
+  padding: 12px 18px;
+  color: var(--ink2);
 }
