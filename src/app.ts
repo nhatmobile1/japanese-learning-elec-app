@@ -192,7 +192,12 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
 
     if (textbook !== null) {
       // Chapter order comes from this textbook's own entries, not words.chapter_sort.
-      const members = JSON.stringify(Object.fromEntries(textbookWords(db, textbook)));
+      // The member list drives the join (primary-key lookups into words), so cost
+      // scales with the textbook, not with the whole table.
+      const members = [...textbookWords(db, textbook)];
+      if (members.length === 0) return c.json({ total: 0, page, results: [] });
+      const cte = `WITH m(k, c) AS (VALUES ${members.map(() => '(?, ?)').join(', ')})`;
+      const params = members.flat() as (string | number | null)[];
       const order =
         sort === 'chapter'
           ? 'tb_chapter IS NULL, tb_chapter, reading_sort IS NULL, reading_sort, norm_term'
@@ -200,17 +205,17 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       const total = (
         db
           .prepare(
-            `SELECT COUNT(*) AS n FROM words w JOIN json_each(?) j ON j.key = w.norm_term WHERE w.kind = 'vocab'`,
+            `${cte} SELECT COUNT(*) AS n FROM m JOIN words w ON w.norm_term = m.k WHERE w.kind = 'vocab'`,
           )
-          .get(members) as { n: number }
+          .get(...params) as { n: number }
       ).n;
       const rows = db
         .prepare(
-          `SELECT * FROM (SELECT w.*, j.value AS tb_chapter FROM words w
-             JOIN json_each(?) j ON j.key = w.norm_term WHERE w.kind = 'vocab')
+          `${cte} SELECT * FROM (SELECT w.*, m.c AS tb_chapter FROM m
+             JOIN words w ON w.norm_term = m.k WHERE w.kind = 'vocab')
            ORDER BY ${order} LIMIT ? OFFSET ?`,
         )
-        .all(members, PAGE_SIZE, page * PAGE_SIZE) as unknown as WordRow[];
+        .all(...params, PAGE_SIZE, page * PAGE_SIZE) as unknown as WordRow[];
       return c.json({ total, page, results: rows.map(wordToResult) });
     }
 

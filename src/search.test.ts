@@ -276,3 +276,50 @@ describe('chapter order inside a textbook', () => {
     expect(search(d, 'next', 'all', new Date(), 'Quartet II').map((r) => r.term)).toEqual(['次']);
   });
 });
+
+describe('textbook browse over a larger list', () => {
+  let v: string;
+  let d: DatabaseSync;
+  let a: ReturnType<typeof createApp>;
+  const N = 300;
+  const name = (i: number) => String.fromCodePoint(0x4e00 + i);
+  const kana = (i: number) => String.fromCodePoint(0x3041 + Math.floor(i / 80)) + String.fromCodePoint(0x3041 + (i % 80));
+  beforeAll(() => {
+    v = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-big-'));
+    const w = (rel: string, fm: string, n: number, off: number, tag: string) => {
+      const f = path.join(v, rel);
+      fs.mkdirSync(path.dirname(f), { recursive: true });
+      const lines = Array.from({ length: n }, (_, i) => `> -   ${name(off + i)}（${tag}${kana(off + i)}） - word ${off + i}`);
+      fs.writeFileSync(f, `---\n${fm}\n---\n\n## S\n\n> [!example]+ Vocabulary\n${lines.join('\n')}\n`);
+    };
+    w('Vocabulary/Genki/Genki-L02.md', 'textbook: Genki 3rd Edition\nchapter: L2', N, 0, '');
+    fs.mkdirSync(path.join(v, 'Lessons'), { recursive: true });
+    fs.writeFileSync(
+      path.join(v, 'Lessons/2026-01-01.md'),
+      `---\ntags: [lesson]\n---\n\n## S\n\n> [!example]+ Vocabulary\n` +
+        Array.from({ length: N }, (_, i) => `> -   ${name(1000 + i)}（${kana(1000 + i)}） - other ${i}`).join('\n') + '\n',
+    );
+    d = openDb(':memory:');
+    indexVault(d, v);
+    a = createApp(d);
+  });
+  afterAll(() => {
+    d.close();
+    fs.rmSync(v, { recursive: true, force: true });
+  });
+  const page = async (qs: string) =>
+    (await (await a.request('/api/browse?' + qs)).json()) as { total: number; results: { term: string }[] };
+
+  test('total, first page and second page are right', async () => {
+    const p0 = await page('kind=vocab&sort=chapter&textbook=Genki');
+    const p1 = await page('kind=vocab&sort=chapter&textbook=Genki&page=1');
+    const p3 = await page('kind=vocab&sort=chapter&textbook=Genki&page=3');
+    expect(p0.total).toBe(N);
+    expect(p0.results).toHaveLength(100);
+    expect(p1.results).toHaveLength(100);
+    expect(p3.results).toHaveLength(0);
+    const expected = Array.from({ length: N }, (_, i) => name(i));
+    expect([...p0.results, ...p1.results].map((r) => r.term)).toEqual(expected.slice(0, 200));
+    expect((await page('kind=vocab&sort=chapter&textbook=Genki&page=2')).results.map((r) => r.term)).toEqual(expected.slice(200));
+  });
+});
