@@ -39,6 +39,8 @@ keyboard; each says how it was checked. Nothing else has been done by hand yet.
       lights, none underneath them.
 - [ ] Click the red button. The window hides and the app stays in the Dock;
       click the Dock icon and it comes back at once, on the same item.
+- [ ] Drag any file from Finder and drop it on the window. Nothing happens:
+      the app stays as it was and the file does not open in the window.
 
 ## Sidebar
 
@@ -105,7 +107,7 @@ keyboard; each says how it was checked. Nothing else has been done by hand yet.
 
 Contrast for all ten theme and appearance combinations is enforced by the
 theme test (`web/src/lib/theme.test.ts`: every text pair at least 4.5:1, icons
-and focus rings at least 3:1; 353 checks passed on 2026-12-24). The items below
+and focus rings at least 3:1; 374 checks passed on 2026-12-24). The items below
 are the by-eye half.
 
 - [ ] Open Settings from the sidebar foot. The panel opens beside it; click
