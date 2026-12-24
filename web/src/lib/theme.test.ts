@@ -1,14 +1,29 @@
 import { describe, expect, test } from 'vitest';
 import { contrast, cssVars, deriveTokens, mix, PALETTE_IDS, PALETTES, type Tokens } from './theme';
 
-test('base values are the stylesheet’s, with 辞書 light swapped', () => {
-  expect(PALETTES.ruri.light).toEqual({ bg: '#f1f4f9', content: '#fafbfe', ink: '#2b3149', muted: '#666e8f', line: '#dbe1ee', accent: '#3d5aa5', accent2: '#7a7128' });
-  expect(PALETTES.ruri.dark).toEqual({ bg: '#131828', content: '#191f33', ink: '#dde3f2', muted: '#8b93b4', line: '#2a3149', accent: '#93acea', accent2: '#d9b44a' });
-  expect(PALETTES.jisho.light).toMatchObject({ bg: '#f4f5f6', content: '#ffffff', accent: '#c73e3a' });
-  expect(PALETTE_IDS.map((id) => PALETTES[id].label)).toEqual(['瑠璃と月', '若草', '桔梗', 'ポニョ', '辞書']);
-  expect(PALETTE_IDS.map((id) => [PALETTES[id].light.accent, PALETTES[id].dark.accent])).toEqual([
-    ['#3d5aa5', '#93acea'], ['#47795b', '#82b995'], ['#6257a8', '#a99aec'], ['#ce3626', '#f08a7a'], ['#c73e3a', '#e06d66']]);
+// The old stylesheet is gone: this table is the record of the base palette values (a binding constraint).
+// Order: bg, content, ink, muted, line, accent, accent2.
+const BASE: Record<string, [string, string, string, string, string, string, string]> = {
+  'ruri light': ['#f1f4f9', '#fafbfe', '#2b3149', '#666e8f', '#dbe1ee', '#3d5aa5', '#7a7128'],
+  'ruri dark': ['#131828', '#191f33', '#dde3f2', '#8b93b4', '#2a3149', '#93acea', '#d9b44a'],
+  'wakakusa light': ['#f4f6ec', '#fbfcf6', '#2e3a2e', '#697362', '#dde3d0', '#47795b', '#80702a'],
+  'wakakusa dark': ['#161c16', '#1c231c', '#e2e8da', '#93a08c', '#2b342b', '#82b995', '#d9b04a'],
+  'kikyo light': ['#f4f2f8', '#fbfafd', '#352f45', '#6d6580', '#e2dded', '#6257a8', '#776a26'],
+  'kikyo dark': ['#171426', '#1d1930', '#e5e1f0', '#9c95b4', '#302a49', '#a99aec', '#d9b44a'],
+  'ponyo light': ['#faf1ea', '#fefaf6', '#33424d', '#7c6b66', '#f0ddd0', '#ce3626', '#287a7c'],
+  'ponyo dark': ['#14232a', '#1a2c34', '#ecdfd4', '#93a4a2', '#2a4048', '#f08a7a', '#6fc0bd'],
+  'jisho light': ['#f4f5f6', '#ffffff', '#1a1d21', '#5f656b', '#d9dcdf', '#c73e3a', '#3d5a80'], // bg and content swapped
+  'jisho dark': ['#16181b', '#1d2024', '#e8eaec', '#9aa0a6', '#33373c', '#e06d66', '#7e9cc4'],
+};
+test.each(Object.entries(BASE))('base values of %s are fixed', (name, v) => {
+  const [id, th] = name.split(' ') as [keyof typeof PALETTES, 'light' | 'dark'];
+  const [bg, content, ink, muted, line, accent, accent2] = v;
+  expect(PALETTES[id][th]).toEqual({ bg, content, ink, muted, line, accent, accent2 });
 });
+test('palette labels and order', () =>
+  expect(PALETTE_IDS.map((id) => PALETTES[id].label)).toEqual(['瑠璃と月', '若草', '桔梗', 'ポニョ', '辞書']));
+test('every palette set is pinned', () =>
+  expect(Object.keys(BASE).sort()).toEqual(PALETTE_IDS.flatMap((id) => [`${id} light`, `${id} dark`]).sort()));
 test('mix and contrast', () => {
   expect(mix('#000000', '#ffffff', 0.5)).toBe('#808080');
   expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 1);
@@ -23,7 +38,8 @@ const PAIRS: [keyof Tokens, keyof Tokens][] = [
   ['ink', 'content'], ['ink', 'bg'], ['ink', 'side'], ['ink', 'chrome'], ['ink2', 'content'], ['ink2', 'bg'],
   ['muted', 'content'], ['muted', 'bg'], ['chromeText', 'side'], ['chromeText', 'chrome'],
   ['accent', 'content'], ['accent', 'bg'], ['accent2', 'content'], ['accent2', 'bg'],
-  ['selInk', 'sel'], ['selIdleInk', 'selIdle'], ['placeholder', 'field'], ['ink', 'field'], ['ink', 'mark'],
+  // selIdleInk on selIdle also covers a current sidebar item's count (ui.css: `.side-item[aria-current='page'] .n`).
+  ['selInk', 'sel'], ['selIdleInk', 'selIdle'], ['placeholder', 'field'], ['ink', 'field'], ['ink', 'mark'], ['ink', 'line'],
   ['n5', 'content'], ['n5', 'bg'], ['n4', 'content'], ['n4', 'bg'], ['n3', 'content'], ['n3', 'bg'], ['n2', 'content'], ['n2', 'bg'], ['n1', 'content'], ['n1', 'bg'],
 ];
 describe.each(PALETTE_IDS.flatMap((id) => (['light', 'dark'] as const).map((th) => [id, th] as const)))('%s %s', (id, th) => {

@@ -60,8 +60,8 @@ keyboard; each says how it was checked. Nothing else has been done by hand yet.
 - [ ] Type an English word in the search field. Results appear as you type,
       only from the current section.
 - [ ] Type Japanese with the real IME (for example はは, convert with Space,
-      confirm with Enter). The composition is never interrupted, and nothing
-      opens until you confirm.
+      confirm with Enter). The composition is never interrupted; results
+      update as you type, as before.
 - [ ] While composing, press ↑, ↓ and Esc. They act on the IME candidate
       window, not on the list.
 - [ ] In All, search for a common word. Results are grouped under headings.
@@ -168,8 +168,12 @@ are the by-eye half.
 
 Put the mouse aside for this group.
 
-- [ ] Press Tab from the top. Focus goes sidebar → search → list → detail,
-      with a visible focus ring at every stop.
+- [ ] Press Tab from the top. Focus goes sidebar sections → Settings button →
+      toolbar buttons (the enabled ones) → search field → scope bar (Grammar
+      guide, or with the sidebar hidden) → list header pop-up (absent while
+      searching) → list → detail, with a visible focus ring at every stop. The
+      list shows focus as the selected row's solid fill, and as a ring when no
+      row is selected (for example a search with no matches).
 - [ ] In the sidebar, reach each section and press Space or Return. It opens.
 - [ ] Reach the Settings button, open it, Tab through every control, change
       one, press Esc. The panel closes and focus returns to the Settings button.
