@@ -3,9 +3,14 @@ import {
   app,
   BrowserWindow,
   ipcMain,
+  nativeTheme,
+  screen,
+  shell,
   utilityProcess,
   type UtilityProcess,
 } from 'electron';
+import { loadBounds, saveBounds, sanitizeBounds, MIN_SIZE } from './bounds.js';
+import { isAllowedExternal } from './external.js';
 import { installContextMenu, installMenu } from './menu.js';
 
 // Spec-pinned config dir: ~/Library/Application Support/japanese-learning-app
@@ -110,21 +115,39 @@ function onServerCrash(code: number): void {
 }
 
 function createWindow(): BrowserWindow {
+  const boundsFile = path.join(app.getPath('userData'), 'window.json');
   const w = new BrowserWindow({
-    width: 1200,
-    height: 800,
-    minWidth: 680,
-    minHeight: 500,
+    ...sanitizeBounds(loadBounds(boundsFile), screen.getAllDisplays().map((d) => d.workArea)),
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     show: false, // shown once the UI (or the diagnostic page) has loaded
     titleBarStyle: 'hiddenInset',
+    trafficLightPosition: { x: 19, y: 19 },
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
     },
   });
   installContextMenu(w);
+  let saveTimer: NodeJS.Timeout | undefined;
+  const save = () => {
+    clearTimeout(saveTimer);
+    if (!w.isDestroyed()) saveBounds(boundsFile, w.getNormalBounds());
+  };
+  const saveSoon = () => {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(save, 500);
+  };
+  w.on('resize', saveSoon);
+  w.on('move', saveSoon);
+  // Links the page tries to open in a new window go to the allowlist, never into the app.
+  w.webContents.setWindowOpenHandler(({ url }) => {
+    if (isAllowedExternal(url)) void shell.openExternal(url);
+    return { action: 'deny' };
+  });
   // Red button hides (Claude Desktop pattern); App menu Quit really quits.
   w.on('close', (e) => {
+    save();
     if (!quitting) {
       e.preventDefault();
       w.hide();
@@ -178,6 +201,15 @@ if (!app.requestSingleInstanceLock()) {
     child = null;
     old?.kill();
     void boot();
+  });
+
+  // The page is untrusted: the allowlist is enforced here, whatever the preload does.
+  ipcMain.on('open-external', (_e, url: unknown) => {
+    if (typeof url === 'string' && isAllowedExternal(url)) void shell.openExternal(url);
+  });
+
+  ipcMain.on('set-appearance', (_e, mode: unknown) => {
+    if (mode === 'system' || mode === 'light' || mode === 'dark') nativeTheme.themeSource = mode;
   });
 
   app.on('before-quit', () => {
