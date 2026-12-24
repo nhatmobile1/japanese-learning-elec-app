@@ -72,3 +72,29 @@ export function parseFurigana(text: string): RubySegment[] {
   if (last < text.length) push(out, { base: text.slice(last) });
   return out;
 }
+
+/** Text without its own furigana: 上手（じょうず） → 上手. Anything the parser does not read as furigana stays. */
+export function baseText(text: string): string {
+  return parseFurigana(text)
+    .map((s) => s.base)
+    .join('');
+}
+
+export interface Headword {
+  /** The term without its furigana. */
+  base: string;
+  /** The given reading, else (short terms only) the one the term's furigana spells; null when it only repeats the term. */
+  reading: string | null;
+  /** Longer than `longAfter` characters: shown smaller, with no reading beside it in a list row. */
+  long: boolean;
+}
+
+/** How a term shows as a headword; the list row and the detail header both use this, so they agree. */
+export function headword(term: string, reading: string | null, longAfter: number): Headword {
+  const segs = parseFurigana(term);
+  const base = segs.map((s) => s.base).join('');
+  const long = base.length > longAfter;
+  const own = !long && segs.some((s) => s.ruby !== undefined) ? segs.map((s) => s.ruby ?? s.base).join('') : null;
+  const r = reading ?? own;
+  return { base, reading: r && r !== term && r !== base ? r : null, long };
+}

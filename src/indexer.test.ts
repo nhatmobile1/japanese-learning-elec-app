@@ -102,6 +102,26 @@ describe('words sort metadata', () => {
     expect(get(`SELECT chapter_sort FROM words WHERE term = '流れる'`).chapter_sort).toBe('2-05');
     expect(get(`SELECT chapter_sort FROM words WHERE term = '還付'`).chapter_sort).toBe(null);
   });
+
+  test('a Genki greetings word sorts as chapter 0, before Lesson 1 (final review M8)', () => {
+    const v = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-greetings-'));
+    const write = (rel: string, chapter: string, line: string) => {
+      fs.mkdirSync(path.dirname(path.join(v, rel)), { recursive: true });
+      fs.writeFileSync(path.join(v, rel),
+        `---\ntextbook: Genki 3rd Edition\nchapter: ${chapter}\n---\n\n## S\n\n> [!example]+ Vocabulary\n> -   ${line}\n`);
+    };
+    write('Vocabulary/Genki/Genki-G.md', 'G', '挨拶（あいさつ） - greeting');
+    write('Vocabulary/Genki/Genki-L01.md', 'L1', '先（さき） - ahead');
+    const d = openDb(':memory:');
+    try {
+      indexVault(d, v);
+      const rows = d.prepare('SELECT term, chapter_sort FROM words ORDER BY chapter_sort').all();
+      expect(rows).toEqual([{ term: '挨拶', chapter_sort: '1-00' }, { term: '先', chapter_sort: '1-01' }]);
+    } finally {
+      d.close();
+      fs.rmSync(v, { recursive: true, force: true });
+    }
+  });
 });
 
 describe('reindexFile / removeFile', () => {

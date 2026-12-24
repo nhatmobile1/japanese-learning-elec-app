@@ -72,7 +72,15 @@ export interface GrammarContentBlock {
 export interface GrammarDetailResponse {
   point: GrammarPointSummary;
   content: { content: GrammarContentBlock[] } | null;
-  lessonNotes: { normTerm: string; term: string; reading: string | null; gloss: string | null; kind: string }[];
+  lessonNotes: {
+    normTerm: string;
+    term: string;
+    reading: string | null;
+    gloss: string | null;
+    kind: string;
+    sources: { sourceType: string; sourceRef: string }[];
+    lessonCount: number;
+  }[];
 }
 
 export interface Status {

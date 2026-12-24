@@ -98,7 +98,15 @@ function Block({ b }: { b: GrammarContentBlock }): JSX.Element {
 }
 
 function noteRef(n: GrammarDetailResponse['lessonNotes'][number]): WordRef {
-  return { normTerm: n.normTerm, term: n.term, reading: n.reading, gloss: n.gloss, kind: n.kind, sources: [], lessonCount: 0 };
+  return {
+    normTerm: n.normTerm,
+    term: n.term,
+    reading: n.reading,
+    gloss: n.gloss,
+    kind: n.kind,
+    sources: n.sources,
+    lessonCount: n.lessonCount,
+  };
 }
 
 /** Detail pane for a grammar-guide point (design §7.4). The parent keys it by open item. */

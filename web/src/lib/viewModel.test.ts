@@ -23,6 +23,13 @@ test('wordRow: a single lesson shows its month; reading equal to term is dropped
   expect(wordRow(word({ term: 'そう', reading: 'そう' })).reading).toBeNull();
   expect(wordRow(word({ term: '困ったときはお母さんに行きます' })).long).toBe(true);
 });
+test('wordRow: a term carrying its own reading shows the bare term and the reading, like the detail header (M6)', () => {
+  expect(wordRow(word({ term: '上手（じょうず）', normTerm: '上手' }))).toMatchObject({ term: '上手', reading: 'じょうず', long: false });
+  expect(wordRow(word({ term: '勉強（べんきょう（する））' }))).toMatchObject({ term: '勉強（べんきょう（する））', reading: null });
+});
+test('itemLinks looks up the bare term', () =>
+  expect(itemLinks({ type: 'word', word: { normTerm: '上手', term: '上手（じょうず）', reading: null, gloss: null, kind: 'vocab', sources: [], lessonCount: 0 } }, null, null).jisho)
+    .toBe('https://jisho.org/search/' + encodeURIComponent('上手')));
 test('wordRow for a grammar-point result opens the guide article', () =>
   expect(wordRow(word({ kind: 'grammar-point', slug: 'te-form', term: 'て Form' })).open).toEqual({ type: 'grammar-point', slug: 'te-form' }));
 test('grammarRow', () =>

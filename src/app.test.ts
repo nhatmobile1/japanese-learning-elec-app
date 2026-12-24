@@ -244,6 +244,21 @@ describe('GET /api/grammar-points', () => {
     expect(body.lessonNotes.map((n) => n.normTerm)).toEqual(['させる']);
   });
 
+  test('lessonNotes carry each note’s sources and lesson count (final review M5)', async () => {
+    const db2 = openDb(':memory:');
+    indexGrammarPoints(db2, loadGrammarPoints(grammarDir));
+    const sources = [{ sourceType: 'lesson', sourceRef: '2025-06-02' }, { sourceType: 'genki', sourceRef: 'Genki L13' }];
+    db2.prepare(
+      `INSERT INTO words (norm_term, term, reading, gloss, kind, occurrence_count, lesson_count, sources)
+       VALUES ('させる', '〜させる', NULL, 'to make someone do', 'grammar', 4, 3, ?)`,
+    ).run(JSON.stringify(sources));
+    const body = (await (await createApp(db2).request('/api/grammar-points/saseru')).json()) as {
+      lessonNotes: { normTerm: string; sources: unknown; lessonCount: number }[];
+    };
+    expect(body.lessonNotes).toMatchObject([{ normTerm: 'させる', sources, lessonCount: 3 }]);
+    db2.close();
+  });
+
   test('detail with no matching vault note has empty lessonNotes', async () => {
     const body = (await (await app.request('/api/grammar-points/te-form')).json()) as {
       lessonNotes: unknown[];

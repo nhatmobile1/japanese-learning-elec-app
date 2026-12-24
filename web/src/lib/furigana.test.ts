@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { parseFurigana } from './furigana';
+import { baseText, headword, parseFurigana } from './furigana';
 
 describe('parseFurigana', () => {
   test('kanji run with reading becomes a ruby segment', () => {
@@ -42,4 +42,22 @@ describe('parseFurigana — word-level readings', () => {
     expect(parseFurigana('ありがとう（ありがとう）')).toEqual([{ base: 'ありがとう（ありがとう）' }]);
     expect(parseFurigana('ネコ (cat)（English）')).toEqual([{ base: 'ネコ (cat)（English）' }]);
   });
+});
+
+describe('baseText and headword (list row and detail header agree; final review M6)', () => {
+  test('baseText drops a term’s own furigana and leaves other text alone', () => {
+    expect(baseText('上手（じょうず）')).toBe('上手');
+    expect(baseText('母')).toBe('母');
+    expect(baseText('勉強（べんきょう（する））')).toBe('勉強（べんきょう（する））');
+  });
+  test('a clean inline reading gives the bare term and that reading', () =>
+    expect(headword('上手（じょうず）', null, 9)).toEqual({ base: '上手', reading: 'じょうず', long: false }));
+  test('a given reading wins; a reading that only repeats the term is dropped', () => {
+    expect(headword('上手（じょうず）', 'じょうず', 9)).toEqual({ base: '上手', reading: 'じょうず', long: false });
+    expect(headword('そう', 'そう', 9).reading).toBeNull();
+  });
+  test('nested parentheses are left as they are, with no derived reading', () =>
+    expect(headword('勉強（べんきょう（する））', null, 9)).toEqual({ base: '勉強（べんきょう（する））', reading: null, long: true }));
+  test('a long term derives no reading from its furigana', () =>
+    expect(headword('困った時（とき）はお母さんに行きます', null, 9)).toEqual({ base: '困った時はお母さんに行きます', reading: null, long: true }));
 });

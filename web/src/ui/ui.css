@@ -257,6 +257,11 @@ button {
   font-weight: 600;
 }
 
+/* §8 rule 3: a selected item uses its own ink for all its text, the count included (selIdleInk on selIdle). */
+.side-item[aria-current='page'] .n {
+  color: inherit;
+}
+
 .side-foot {
   margin-top: auto;
   padding-top: 10px;
@@ -384,7 +389,7 @@ h1.tb-title {
   height: 28px;
   margin: 0;
   padding: 0 26px 0 27px;
-  font: 13px var(--ui);
+  font: 13px var(--ui), var(--f-gothic); /* Japanese typed or in the placeholder gets the gothic face */
   color: var(--ink);
   background: var(--field);
   border: 1px solid var(--line2);
@@ -491,7 +496,7 @@ h1.tb-title {
 
 /* ===== List pane: rows and groups (Task 11) ===== */
 
-/* One tab stop; its focus shows as the selected row's solid fill, never as a ring. */
+/* One tab stop; its focus shows as the selected row's solid fill (a ring only when no row is selected, below). */
 .list {
   flex: 1;
   min-height: 0;
@@ -500,6 +505,12 @@ h1.tb-title {
   overflow-y: auto;
   list-style: none;
   outline: none;
+}
+
+/* With no selected row there is no fill to show focus, so the list takes the standard ring (design §10). */
+.list:focus-visible:not(:has([aria-selected='true'])) {
+  outline: 3px solid var(--focus);
+  outline-offset: -3px;
 }
 
 .list > :first-child {
@@ -653,6 +664,12 @@ h1.tb-title {
 
 .sentinel {
   height: 1px;
+}
+
+/* Detail pane with nothing open after a search with no matches (design §7.2). */
+.detail-hint {
+  margin: 0;
+  color: var(--muted);
 }
 
 /* ===== List pane: selection (Task 11) ===== */

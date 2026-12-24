@@ -283,12 +283,19 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       ? loadGrammarContent(opts.grammarDataPath, slug)
       : null;
     const vaultGrammar = db
-      .prepare("SELECT norm_term, term, reading, gloss, kind FROM words WHERE kind = 'grammar'")
-      .all() as { norm_term: string; term: string; reading: string | null; gloss: string | null; kind: string }[];
+      .prepare(
+        "SELECT norm_term, term, reading, gloss, kind, lesson_count, sources FROM words WHERE kind = 'grammar'",
+      )
+      .all() as {
+      norm_term: string; term: string; reading: string | null; gloss: string | null; kind: string;
+      lesson_count: number; sources: string;
+    }[];
     const lessonNotes = vaultGrammar
       .filter((w) => titleMatchesTerm(row.title, w.norm_term))
       .map((w) => ({
         normTerm: w.norm_term, term: w.term, reading: w.reading, gloss: w.gloss, kind: w.kind,
+        sources: JSON.parse(w.sources) as { sourceType: string; sourceRef: string }[],
+        lessonCount: w.lesson_count,
       }));
     return c.json({ point: grammarRowToResult(row), content, lessonNotes });
   });

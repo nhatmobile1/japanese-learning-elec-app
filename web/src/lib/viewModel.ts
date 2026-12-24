@@ -1,7 +1,7 @@
 /** Pure view models: server responses → list rows, groups and occurrence labels. */
 import type { Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
 import { cleanGloss, formatDate, formatMonth, isIsoDate, isTextbookSource, sourceLabel, splitLine, textbookTags } from './content';
-import { parseFurigana, type RubySegment } from './furigana';
+import { baseText, headword, type RubySegment } from './furigana';
 import { jishoUrl, obsidianUrl } from './request';
 
 export interface WordRef {
@@ -69,17 +69,18 @@ export function wordRow(r: SearchResultWord): ListRow {
           },
         };
   const tags = textbookTags(r.sources);
+  const hw = headword(r.term, r.reading, LONG_TERM);
   return {
     key: openKey(open),
     open,
-    term: r.term,
-    reading: r.reading && r.reading !== r.term ? r.reading : null,
+    term: hw.base,
+    reading: hw.reading,
     gloss: cleanGloss(r.gloss).text,
     tag: tags.length ? tags[0] + (tags.length > 1 ? ` +${tags.length - 1}` : '') : null,
     meta: wordMeta(r),
     level: null,
     lesson: false,
-    long: r.term.length > LONG_TERM,
+    long: hw.long,
   };
 }
 
@@ -294,9 +295,7 @@ export function itemLinks(
   vaultPath: string | null,
 ): { jisho: string | null; note: string | null } {
   if (open?.type !== 'word') return { jisho: null, note: null };
-  const lookup = parseFurigana(open.word.term)
-    .map((s) => s.base)
-    .join('');
+  const lookup = baseText(open.word.term);
   const file = word ? sourceFile(word.occurrences) : null;
   return { jisho: lookup ? jishoUrl(lookup) : null, note: vaultPath && file ? obsidianUrl(vaultPath, file) : null };
 }

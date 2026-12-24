@@ -12,10 +12,30 @@ test('select and section push; move, query, sort, level, category and auto repla
     { type: 'level', level: 'N5' }, { type: 'category', category: 'Verb Form' }, { type: 'auto', open: W('a') }] as NavAction[])
     expect(run(a).stack).toHaveLength(1);
 });
-test('query, sort, level and category clear the open item; section keeps the query', () => {
-  expect(current(run({ type: 'select', open: W('a') }, { type: 'query', query: 'mom' })).open).toBeNull();
+test('a changed query, sort, level or category clears the open item; section keeps the query', () => {
+  for (const a of [{ type: 'query', query: 'mom' }, { type: 'sort', sort: 'reading' },
+    { type: 'level', level: 'N5' }, { type: 'category', category: 'Verb Form' }] as NavAction[])
+    expect(current(run({ type: 'select', open: W('a') }, a)).open, a.type).toBeNull();
   const s = current(run({ type: 'query', query: 'mom' }, { type: 'section', section: 'sentence' }));
   expect(s).toMatchObject({ section: 'sentence', query: 'mom', open: null });
+});
+test('sort, level or category set to its current value changes nothing (final review I2)', () => {
+  const s = run({ type: 'section', section: 'guide' }, { type: 'level', level: 'N5' }, { type: 'category', category: 'Verb Form' },
+    { type: 'select', open: W('a') });
+  expect(navReducer(s, { type: 'sort', sort: current(s).sort })).toBe(s);
+  expect(navReducer(s, { type: 'level', level: 'N5' })).toBe(s);
+  expect(navReducer(s, { type: 'category', category: 'Verb Form' })).toBe(s);
+  const none = run({ type: 'select', open: W('a') });
+  expect(navReducer(none, { type: 'category', category: null })).toBe(none);
+});
+test('a query whose trimmed text is unchanged keeps the open item but stores what was typed (final review I2)', () => {
+  const s = run({ type: 'query', query: 'mom' }, { type: 'select', open: W('a') });
+  for (const q of ['mom ', ' mom', 'mom  ']) {
+    const t = current(navReducer(s, { type: 'query', query: q }));
+    expect(t.query).toBe(q); expect(openKey(t.open!)).toBe('w:a');
+  }
+  expect(current(navReducer(s, { type: 'query', query: 'mom d' })).open).toBeNull();
+  expect(current(navReducer(s, { type: 'query', query: '' })).open).toBeNull();
 });
 test('auto never overrides an item that is already open', () =>
   expect(openKey(current(run({ type: 'select', open: W('a') }, { type: 'auto', open: W('b') })).open!)).toBe('w:a'));

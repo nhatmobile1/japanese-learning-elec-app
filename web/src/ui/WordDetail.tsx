@@ -1,6 +1,6 @@
 import { useState, type JSX, type ReactNode } from 'react';
 import { cleanGloss, formatDate, formatMonth, isTextbookSource, textbookTags } from '../lib/content';
-import { parseFurigana } from '../lib/furigana';
+import { headword } from '../lib/furigana';
 import { distinctTextbook, foldLessons } from '../lib/viewModel';
 import type { Entry } from '../types';
 import { Occurrence } from './Occurrence';
@@ -41,17 +41,23 @@ export default function WordDetail({
 }): JSX.Element {
   const { open, word: data, loading, error } = lib.detail;
   const [allMentions, setAllMentions] = useState(false);
-  if (open?.type !== 'word') return <div className="detail-in" />;
+  if (open?.type !== 'word') {
+    // Design §7.2: a search with no matches leaves a one-line hint here, never while the list loads.
+    const { list } = lib;
+    const noMatches =
+      open === null && !list.loading && list.error === null && list.rows.length === 0 && lib.loc.query.trim() !== '';
+    return (
+      <div className="detail-in">
+        {noMatches && <p className="detail-hint">No matches. Press Esc to clear the search.</p>}
+      </div>
+    );
+  }
 
   const w = open.word;
   const canOpen = Boolean(lib.status?.vaultPath);
   // A term can carry its own furigana (上手（じょうず）). A short headword shows the bare term with
   // the reading beside it; a long one (a sentence) keeps the furigana as ruby.
-  const termSegs = parseFurigana(w.term);
-  const termBase = termSegs.map((s) => s.base).join('');
-  const long = termBase.length > LONG_TERM;
-  const termRuby = termSegs.some((s) => s.ruby !== undefined);
-  const reading = w.reading ?? (termRuby && !long ? termSegs.map((s) => s.ruby ?? s.base).join('') : null);
+  const { base: termBase, reading, long } = headword(w.term, w.reading, LONG_TERM);
   const gloss = cleanGloss(w.gloss ?? data?.word?.gloss ?? null);
   const lessons = w.lessonCount;
   const first = month(data?.word?.first_seen);
@@ -74,7 +80,7 @@ export default function WordDetail({
         <h1 className={long ? 'wd-hw long' : 'wd-hw'}>
           {long ? <Ruby text={w.term} /> : <span lang="ja">{termBase}</span>}
         </h1>
-        {reading && reading !== w.term && reading !== termBase && (
+        {reading !== null && (
           <span className="wd-reading" lang="ja">
             {reading}
           </span>

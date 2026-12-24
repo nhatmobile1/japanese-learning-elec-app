@@ -208,6 +208,7 @@ export default function AppWindow(): JSX.Element {
         if (!plain || e.shiftKey || settingsOpen || e.defaultPrevented || query === '') return;
         e.preventDefault();
         dispatch({ type: 'query', query: '' });
+        focusSearch();
       } else if (e.key === 'f' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
         fire('focus-search', 'key');

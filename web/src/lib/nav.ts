@@ -65,10 +65,21 @@ export function navReducer(state: NavState, action: NavAction): NavState {
     case 'section':
       if (action.section === cur.section) return state;
       return push(state, { ...cur, section: action.section, sort: defaultSort(action.section), open: null });
-    case 'query': return replace(state, { ...cur, query: action.query, open: null });
-    case 'sort': return replace(state, { ...cur, sort: action.sort, open: null });
-    case 'level': return replace(state, { ...cur, level: action.level, open: null });
-    case 'category': return replace(state, { ...cur, category: action.category, open: null });
+    // A change that leaves the list request as it was keeps the open item: the list effects re-open
+    // the first row only when the request changes, so clearing it here would leave the pane blank.
+    case 'query': {
+      const same = action.query.trim() === cur.query.trim();
+      return replace(state, { ...cur, query: action.query, open: same ? cur.open : null });
+    }
+    case 'sort':
+      if (action.sort === cur.sort) return state;
+      return replace(state, { ...cur, sort: action.sort, open: null });
+    case 'level':
+      if (action.level === cur.level) return state;
+      return replace(state, { ...cur, level: action.level, open: null });
+    case 'category':
+      if (action.category === cur.category) return state;
+      return replace(state, { ...cur, category: action.category, open: null });
     case 'select':
     case 'link':
       if (isOpen(cur, action.open)) return state;

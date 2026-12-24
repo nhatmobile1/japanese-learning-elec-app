@@ -334,7 +334,14 @@ export default function ListPane({
         ))}
         {rows.length === 0 && !list.loading && (
           <li role="presentation" className="empty-list">
-            {list.error ?? (query !== '' ? `No matches for “${query}”` : 'Nothing here yet')}
+            {list.error ??
+              (query !== '' ? (
+                <>
+                  No matches for “<span lang="ja">{query}</span>”
+                </>
+              ) : (
+                'Nothing here yet'
+              ))}
           </li>
         )}
         {rows.length > 0 && list.error !== null && (
