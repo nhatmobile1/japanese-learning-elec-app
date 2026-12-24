@@ -1258,11 +1258,3 @@ h1.ga-title [lang='ja'] {
 .fp[aria-pressed='true'] .fp-name {
   font-weight: 700;
 }
-
-@media (prefers-reduced-motion: no-preference) {
-  :is(.fp, .pal .sw) {
-    transition:
-      border-color 120ms ease,
-      box-shadow 120ms ease;
-  }
-}
