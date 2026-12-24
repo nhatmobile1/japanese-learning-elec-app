@@ -286,3 +286,25 @@ describe('GET /api/status additions', () => {
     empty.close();
   });
 });
+
+describe('GET /api/browse — all and textbook', () => {
+  const get = async (qs: string) => { const r = await app.request('/api/browse?' + qs); return { status: r.status, body: (await r.json()) as { total: number; results: { term: string }[] } }; };
+  test('kind=all is vocab plus grammar', async () => {
+    const [all, v, g] = await Promise.all([get('kind=all'), get('kind=vocab'), get('kind=grammar')]);
+    expect(all.body.total).toBe(v.body.total + g.body.total);
+  });
+  test('kind=all rejects chapter sort', async () => expect((await get('kind=all&sort=chapter')).status).toBe(400));
+  test('textbook filter', async () => {
+    expect((await get('kind=vocab&textbook=Genki')).body.results.map((r) => r.term)).toEqual(['雨']);
+    expect((await get('kind=vocab&textbook=' + encodeURIComponent('Quartet I'))).body.results.map((r) => r.term)).toEqual(['流れる']);
+    expect((await get('kind=vocab&textbook=Nope')).body).toMatchObject({ total: 0, results: [] });
+    expect((await get('kind=grammar&textbook=Genki')).status).toBe(400);
+  });
+});
+describe('GET /api/search — textbook', () => {
+  const terms = async (qs: string) => ((await (await app.request('/api/search?' + qs)).json()) as { results: { term: string }[] }).results.map((r) => r.term);
+  test('limits hits to the textbook', async () => {
+    expect(await terms('q=flow&textbook=' + encodeURIComponent('Quartet I'))).toContain('流れる');
+    expect(await terms('q=flow&textbook=Genki')).toEqual([]);
+  });
+});

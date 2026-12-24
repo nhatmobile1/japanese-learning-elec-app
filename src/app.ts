@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { DatabaseSync } from 'node:sqlite';
-import { search } from './search.js';
+import { search, textbookWords } from './search.js';
 import { loadGrammarContent, SLUG_RE } from './grammar/load.js';
 import { titleMatchesTerm } from './grammar/match.js';
 import { textbookOf } from './lib/textbook.js';
@@ -99,7 +99,8 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
     const q = c.req.query('q')?.trim() ?? '';
     const kind = c.req.query('kind') || 'all';
     if (!q) return c.json({ query: q, results: [] });
-    return c.json({ query: q, results: search(db, q, kind) });
+    const textbook = c.req.query('textbook') || null;
+    return c.json({ query: q, results: search(db, q, kind, new Date(), textbook) });
   });
 
   app.get('/api/word/:normTerm', (c) => {
@@ -161,8 +162,14 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
     // Clamp so page * PAGE_SIZE stays a safe SQLite integer (bounded OFFSET).
     const page = Math.min(1_000_000, Math.max(0, Math.trunc(Number(c.req.query('page')) || 0)));
 
-    if (kind !== 'vocab' && kind !== 'grammar' && kind !== 'sentence') {
+    const textbook = c.req.query('textbook') || null;
+
+    if (kind !== 'all' && kind !== 'vocab' && kind !== 'grammar' && kind !== 'sentence') {
       return c.json({ error: 'invalid kind' }, 400);
+    }
+
+    if (textbook !== null && kind !== 'vocab') {
+      return c.json({ error: 'textbook filter is vocab-only' }, 400);
     }
 
     if (kind === 'sentence') {
@@ -183,12 +190,42 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       return c.json({ error: 'chapter sort is vocab-only' }, 400);
     }
 
+    if (textbook !== null) {
+      // Chapter order comes from this textbook's own entries, not words.chapter_sort.
+      const members = JSON.stringify(Object.fromEntries(textbookWords(db, textbook)));
+      const order =
+        sort === 'chapter'
+          ? 'tb_chapter IS NULL, tb_chapter, reading_sort IS NULL, reading_sort, norm_term'
+          : WORD_SORTS[sort];
+      const total = (
+        db
+          .prepare(
+            `SELECT COUNT(*) AS n FROM words w JOIN json_each(?) j ON j.key = w.norm_term WHERE w.kind = 'vocab'`,
+          )
+          .get(members) as { n: number }
+      ).n;
+      const rows = db
+        .prepare(
+          `SELECT * FROM (SELECT w.*, j.value AS tb_chapter FROM words w
+             JOIN json_each(?) j ON j.key = w.norm_term WHERE w.kind = 'vocab')
+           ORDER BY ${order} LIMIT ? OFFSET ?`,
+        )
+        .all(members, PAGE_SIZE, page * PAGE_SIZE) as unknown as WordRow[];
+      return c.json({ total, page, results: rows.map(wordToResult) });
+    }
+
+    const kinds = kind === 'all' ? ['vocab', 'grammar'] : [kind];
     const total = (
-      db.prepare('SELECT COUNT(*) AS n FROM words WHERE kind = ?').get(kind) as { n: number }
+      db
+        .prepare(`SELECT COUNT(*) AS n FROM words WHERE kind IN (SELECT value FROM json_each(?))`)
+        .get(JSON.stringify(kinds)) as { n: number }
     ).n;
     const rows = db
-      .prepare(`SELECT * FROM words WHERE kind = ? ORDER BY ${WORD_SORTS[sort]} LIMIT ? OFFSET ?`)
-      .all(kind, PAGE_SIZE, page * PAGE_SIZE) as unknown as WordRow[];
+      .prepare(
+        `SELECT * FROM words WHERE kind IN (SELECT value FROM json_each(?))
+         ORDER BY ${WORD_SORTS[sort]} LIMIT ? OFFSET ?`,
+      )
+      .all(JSON.stringify(kinds), PAGE_SIZE, page * PAGE_SIZE) as unknown as WordRow[];
     return c.json({ total, page, results: rows.map(wordToResult) });
   });
 

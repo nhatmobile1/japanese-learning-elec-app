@@ -5,9 +5,10 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { DatabaseSync } from 'node:sqlite';
 import { openDb } from './db.js';
 import { indexVault } from './indexer.js';
-import { search } from './search.js';
+import { search, textbookWords } from './search.js';
 import { makeFixtureVault, makeGrammarFixture } from '../tests/fixture.js';
 import { loadGrammarPoints } from './grammar/load.js';
+import { createApp } from './app.js';
 import { indexGrammarPoints } from './grammar/indexGrammar.js';
 
 let vault: string;
@@ -228,5 +229,50 @@ describe('English ranking', () => {
   test('a Japanese query is unaffected by the English rules', () => {
     const list = terms('はは');
     expect(list[0]).toBe('母');
+  });
+});
+
+describe('chapter order inside a textbook', () => {
+  let v: string;
+  let d: DatabaseSync;
+  let browseTerms: (qs: string) => Promise<string[]>;
+  const write = (rel: string, fm: string, word: string) => {
+    const f = path.join(v, rel);
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(f, `---\n${fm}\n---\n\n## S\n\n> [!example]+ Vocabulary\n> -   ${word}\n`);
+  };
+  beforeAll(() => {
+    v = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-chapter-'));
+    write('Vocabulary/Genki/Genki-L03.md', 'textbook: Genki 3rd Edition\nchapter: L3', '両方（りょうほう） - both');
+    write('Vocabulary/Genki/Genki-L01.md', 'textbook: Genki 3rd Edition\nchapter: L1', '先（さき） - ahead');
+    write('Vocabulary/Genki/Genki-G.md', 'textbook: Genki 3rd Edition\nchapter: G', '挨拶（あいさつ） - greeting');
+    write('Vocabulary/Quartet-1/Quartet-L01.md', 'textbook: QUARTET I\nchapter: L1', '両方（りょうほう） - both');
+    write('Vocabulary/Quartet-2/Quartet-L01.md', 'textbook: QUARTET II\nchapter: L1', '次（つぎ） - next');
+    d = openDb(':memory:');
+    indexVault(d, v);
+    const a = createApp(d);
+    browseTerms = async (qs) =>
+      ((await (await a.request('/api/browse?' + qs)).json()) as { results: { term: string }[] }).results.map((r) => r.term);
+  });
+  afterAll(() => {
+    d.close();
+    fs.rmSync(v, { recursive: true, force: true });
+  });
+
+  test('orders by the textbook own chapters, Greetings first', async () => {
+    expect(await browseTerms('kind=vocab&sort=chapter&textbook=Genki')).toEqual(['挨拶', '先', '両方']);
+    expect(await browseTerms('kind=vocab&sort=chapter&textbook=' + encodeURIComponent('Quartet I'))).toEqual(['両方']);
+  });
+  test('a textbook whose name extends another is not a member of it', async () => {
+    expect(await browseTerms('kind=vocab&textbook=' + encodeURIComponent('Quartet II'))).toEqual(['次']);
+    expect([...textbookWords(d, 'Quartet I').keys()]).toEqual(['両方']);
+  });
+  test('LIKE wildcards in the name are literal', () => {
+    expect(textbookWords(d, 'Quartet _').size).toBe(0);
+    expect(textbookWords(d, '%').size).toBe(0);
+  });
+  test('search is limited to the textbook', () => {
+    expect(search(d, 'next', 'all', new Date(), 'Quartet I')).toEqual([]);
+    expect(search(d, 'next', 'all', new Date(), 'Quartet II').map((r) => r.term)).toEqual(['次']);
   });
 });

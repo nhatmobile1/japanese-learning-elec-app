@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { foldForSearch } from './lib/japanese.js';
+import { chapterOf, textbookOf } from './lib/textbook.js';
 
 export interface SearchResultWord {
   normTerm: string | null;
@@ -200,11 +201,36 @@ function searchGrammarPoints(
   }));
 }
 
+/**
+ * Words with a textbook entry (genki/quartet) in the named textbook, mapped to
+ * their lowest chapter within that textbook (null when no chapter is known).
+ * LIKE only narrows the rows; textbookOf is the authority on membership.
+ */
+export function textbookWords(db: DatabaseSync, name: string): Map<string, number | null> {
+  const rows = db
+    .prepare(
+      `SELECT norm_term, source_ref FROM entries
+       WHERE source_type IN ('genki', 'quartet') AND norm_term IS NOT NULL
+         AND (source_ref = @name OR source_ref LIKE @prefix ESCAPE '\\')`,
+    )
+    .all({ name, prefix: `${escapeLike(name)} %` }) as { norm_term: string; source_ref: string }[];
+  const words = new Map<string, number | null>();
+  for (const r of rows) {
+    if (textbookOf(r.source_ref) !== name) continue;
+    const ch = chapterOf(r.source_ref);
+    const cur = words.get(r.norm_term);
+    if (cur === undefined) words.set(r.norm_term, ch);
+    else if (ch !== null && (cur === null || ch < cur)) words.set(r.norm_term, ch);
+  }
+  return words;
+}
+
 export function search(
   db: DatabaseSync,
   q: string,
   kind = 'all',
   now = new Date(),
+  textbook: string | null = null,
 ): SearchResultWord[] {
   const qJa = foldForSearch(q);
   const qEn = q.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -237,8 +263,10 @@ export function search(
     )
     .all({ kind, ja: likeJa, en: likeEn, ...synParams }) as unknown as Row[];
 
+  const inBook = textbook === null ? null : textbookWords(db, textbook);
   const best = new Map<string, { row: Row; score: number; via: Via }>();
   for (const r of rows) {
+    if (inBook && !(r.norm_term !== null && inBook.has(r.norm_term))) continue;
     const key = r.norm_term ?? `#${r.id}`;
     const { score, via } = scoreRow(r, qJa, en, syn, now);
     const cur = best.get(key);
@@ -262,7 +290,8 @@ export function search(
   }));
 
   const grammarResults =
-    kind === 'all' || kind === 'grammar' ? searchGrammarPoints(db, qJa, en) : [];
+    textbook === null && (kind === 'all' || kind === 'grammar')
+      ? searchGrammarPoints(db, qJa, en) : [];
 
   return [...wordResults, ...grammarResults]
     .sort(
