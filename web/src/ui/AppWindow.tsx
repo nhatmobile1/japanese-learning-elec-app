@@ -4,6 +4,7 @@ import { obsidianUrl } from '../lib/request';
 import { openKey } from '../lib/viewModel';
 import { getPrefs, setPref, usePrefs } from './appearance';
 import { openExternal } from './external';
+import GrammarArticle from './GrammarArticle';
 import ListPane from './ListPane';
 import Sidebar from './Sidebar';
 import Toolbar from './Toolbar';
@@ -81,7 +82,6 @@ export default function AppWindow(): JSX.Element {
   }, [dispatch, query, settingsOpen]);
 
   const { detail } = lib;
-  const detailLoaded = detail.word !== null || detail.point !== null;
   const detailKey = detail.open ? openKey(detail.open) : null;
   const detailRef = useRef<HTMLElement>(null);
   const vaultPath = lib.status?.vaultPath ?? null;
@@ -106,16 +106,10 @@ export default function AppWindow(): JSX.Element {
         <div className="body">
           <ListPane lib={lib} searchRef={searchRef} />
           <main className="detail" ref={detailRef}>
-            {detail.open?.type === 'word' ? (
-              <WordDetail key={detailKey} lib={lib} onOpenNote={openNote} />
+            {detail.open?.type === 'grammar-point' ? (
+              <GrammarArticle key={detailKey} lib={lib} />
             ) : (
-              /* Temporary placeholder for grammar-guide articles (Task 13) and for nothing open. */
-              <div className="tmp-detail">
-                <p lang="ja">{detailKey ?? 'Nothing open'}</p>
-                <p>
-                  {detail.error ?? (detail.loading ? 'Loading…' : detailLoaded ? 'Detail loaded' : 'No detail data')}
-                </p>
-              </div>
+              <WordDetail key={detailKey} lib={lib} onOpenNote={openNote} />
             )}
           </main>
         </div>
