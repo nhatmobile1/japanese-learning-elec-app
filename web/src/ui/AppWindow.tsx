@@ -6,6 +6,7 @@ import { getPrefs, setPref, usePrefs } from './appearance';
 import { openExternal } from './external';
 import GrammarArticle from './GrammarArticle';
 import ListPane from './ListPane';
+import SettingsPanel from './SettingsPanel';
 import Sidebar from './Sidebar';
 import Toolbar from './Toolbar';
 import { useLibrary } from './useLibrary';
@@ -28,14 +29,53 @@ export default function AppWindow(): JSX.Element {
   const { dispatch } = lib;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
+  const settingsButtonRef = useRef<HTMLButtonElement>(null);
   const query = lib.loc.query;
 
-  const toggleSidebar = useCallback(() => setPref('sidebar', !getPrefs().sidebar), []);
+  /** Close Settings and hand focus back to where it was opened from: the Settings button, or the search field when the sidebar is hidden. */
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    (getPrefs().sidebar ? settingsButtonRef.current : searchRef.current)?.focus();
+  }, []);
+
+  const toggleSettings = useCallback(() => {
+    if (settingsOpen) closeSettings();
+    else setSettingsOpen(true);
+  }, [settingsOpen, closeSettings]);
+
+  // Hiding the sidebar closes Settings (its anchor is gone); focus inside the panel moves to the search field.
+  const toggleSidebar = useCallback(() => {
+    const hiding = getPrefs().sidebar;
+    if (hiding) {
+      if (document.activeElement?.closest('.settings')) searchRef.current?.focus();
+      setSettingsOpen(false);
+    }
+    setPref('sidebar', !hiding);
+  }, []);
+
+  // A mousedown outside the panel and the Settings button closes it. React's handlers (on #root)
+  // run before this document listener, and nothing is prevented, so the click still does its job.
+  useEffect(() => {
+    if (!settingsOpen) return;
+    const onDown = (e: MouseEvent): void => {
+      const t = e.target;
+      if (!(t instanceof Node)) return;
+      if ((t instanceof Element && t.closest('.settings')) || settingsButtonRef.current?.contains(t)) return;
+      setSettingsOpen(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
+  }, [settingsOpen]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
       if (e.isComposing || e.keyCode === 229) return;
       if (!e.metaKey || e.altKey || e.shiftKey) return;
+      if (e.key === ',' && !e.ctrlKey) {
+        e.preventDefault();
+        toggleSettings();
+        return;
+      }
       if (e.ctrlKey) {
         if (e.code === 'KeyS') {
           e.preventDefault();
@@ -57,7 +97,7 @@ export default function AppWindow(): JSX.Element {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dispatch, toggleSidebar]);
+  }, [dispatch, toggleSidebar, toggleSettings]);
 
   // ⌘F and / focus the search field; Esc clears it (design §10). Esc belongs to Settings while it is open.
   useEffect(() => {
@@ -65,7 +105,7 @@ export default function AppWindow(): JSX.Element {
       if (e.isComposing || e.keyCode === 229) return;
       const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
       if (e.key === 'Escape') {
-        if (!plain || e.shiftKey || settingsOpen || query === '') return;
+        if (!plain || e.shiftKey || settingsOpen || e.defaultPrevented || query === '') return;
         e.preventDefault();
         dispatch({ type: 'query', query: '' });
       } else if (
@@ -100,7 +140,9 @@ export default function AppWindow(): JSX.Element {
 
   return (
     <div className={sidebar ? 'win' : 'win side-hidden'}>
-      <Sidebar lib={lib} settingsOpen={settingsOpen} onSettings={() => setSettingsOpen((o) => !o)} />
+      <Sidebar lib={lib} settingsOpen={settingsOpen} onSettings={toggleSettings} settingsRef={settingsButtonRef} />
+      {/* Right after the sidebar in the DOM, so Tab runs Settings button → panel → toolbar. */}
+      {settingsOpen && <SettingsPanel onClose={closeSettings} />}
       <div className="main">
         <Toolbar lib={lib} onToggleSidebar={toggleSidebar} />
         <div className="body">

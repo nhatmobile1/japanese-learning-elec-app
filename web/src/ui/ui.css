@@ -1082,3 +1082,187 @@ h1.ga-title [lang='ja'] {
   border: 1px solid var(--line);
   vertical-align: top;
 }
+
+/* ===== Settings panel (Task 14) ===== */
+
+/*
+ * A non-modal popover above the sidebar's Settings button; the detail pane stays visible
+ * beside it as a live preview. The only element with a shadow (design §8). It never reaches
+ * the toolbar: past that height it scrolls inside itself (960×560 minimum window).
+ */
+.settings {
+  position: absolute;
+  left: 206px;
+  bottom: 12px;
+  z-index: 20;
+  width: 336px;
+  max-height: calc(100% - 76px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 16px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--content);
+  color: var(--ink);
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.16),
+    0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+:root[data-theme='dark'] .settings {
+  box-shadow:
+    0 10px 30px rgb(0 0 0 / 0.42),
+    0 1px 3px rgb(0 0 0 / 0.3);
+}
+
+.win.side-hidden .settings {
+  left: 12px;
+}
+
+.settings-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.set {
+  margin-top: 10px;
+}
+
+.set-h {
+  margin-bottom: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.settings button {
+  cursor: default;
+}
+
+.settings .seg {
+  display: flex;
+}
+
+.settings .seg button {
+  flex: 1;
+  padding: 3px 6px;
+}
+
+/* Theme swatches: a palette's detail background with its accent, ink and accent2 as three bars. */
+.pals {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pal {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  text-align: center;
+}
+
+.pal .sw {
+  position: relative;
+  display: block;
+  height: 34px;
+  overflow: hidden;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+}
+
+.pal .sw i {
+  position: absolute;
+  left: 7px;
+  right: 7px;
+  height: 4px;
+  border-radius: 2px;
+}
+
+.pal .sw i:nth-child(1) {
+  top: 8px;
+  right: 22px;
+}
+
+.pal .sw i:nth-child(2) {
+  top: 15px;
+  opacity: 0.55;
+}
+
+.pal .sw i:nth-child(3) {
+  top: 22px;
+  right: 30px;
+}
+
+/* Pressed: a ring in the current accent, set off from the swatch by a gap of panel colour. */
+.pal[aria-pressed='true'] .sw {
+  border-color: transparent;
+  box-shadow:
+    0 0 0 2px var(--content),
+    0 0 0 4px var(--accent);
+}
+
+.pal .nm {
+  display: block;
+  margin-top: 6px;
+  overflow: hidden;
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.pal[aria-pressed='true'] .nm {
+  font-weight: 700;
+}
+
+/* The pressed ring already sits outside the swatch; the focus ring goes around ring and name. */
+.pal:focus-visible {
+  outline-offset: 3px;
+}
+
+/* Font choices: each button shows its sample in the face it selects. */
+.fontpick {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.fp {
+  min-width: 0;
+  padding: 4px 2px 5px;
+  border: 1px solid var(--line2);
+  border-radius: 6px;
+  background: transparent;
+  text-align: center;
+}
+
+.fp-sample {
+  display: block;
+  font-size: 21px;
+  line-height: 1.3;
+}
+
+.fp-name {
+  display: block;
+  font-size: 11px;
+}
+
+.fp[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.fp[aria-pressed='true'] .fp-name {
+  font-weight: 700;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  :is(.fp, .pal .sw) {
+    transition:
+      border-color 120ms ease,
+      box-shadow 120ms ease;
+  }
+}

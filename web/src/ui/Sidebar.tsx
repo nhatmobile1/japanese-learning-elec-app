@@ -1,4 +1,4 @@
-import type { JSX } from 'react';
+import type { JSX, RefObject } from 'react';
 import type { Section } from '../lib/nav';
 import type { Status } from '../types';
 import { AllIcon, BookIcon, GearIcon, GrammarIcon, GuideIcon, SentenceIcon, VocabIcon } from './Icons';
@@ -57,10 +57,13 @@ export default function Sidebar({
   lib,
   settingsOpen,
   onSettings,
+  settingsRef,
 }: {
   lib: Library;
   settingsOpen: boolean;
   onSettings: () => void;
+  /** The Settings button, for focus return and the panel's outside-click test. */
+  settingsRef?: RefObject<HTMLButtonElement | null>;
 }): JSX.Element {
   const { status } = lib;
   const library: Item[] = LIBRARY.map(({ count, ...i }) => ({ ...i, count: status ? count(status) : null }));
@@ -80,7 +83,7 @@ export default function Sidebar({
       {textbooks.length > 0 && <Group id="side-h-textbooks" title="Textbooks" items={textbooks} lib={lib} />}
       <Group id="side-h-reference" title="Reference" items={reference} lib={lib} />
       <div className="side-foot">
-        <button type="button" className="side-item" aria-expanded={settingsOpen} onClick={onSettings}>
+        <button type="button" className="side-item" aria-expanded={settingsOpen} onClick={onSettings} ref={settingsRef}>
           <GearIcon size={ICON_SIZE} />
           <span className="side-label">Settings</span>
         </button>
