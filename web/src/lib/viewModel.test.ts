@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { Entry, SearchResultWord } from '../types';
+import type { Entry, SearchResultWord, WordResponse } from '../types';
 import {
-  distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch,
-  markParts, markRuby, occurrenceRef, sentenceRow, sourceFile, wordRow,
+  distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch, itemLinks,
+  markRuby, occurrenceRef, sentenceRow, sourceFile, wordRow,
 } from './viewModel';
 import { parseFurigana } from './furigana';
 
@@ -64,8 +64,6 @@ test('foldLessons collapses more than two plain lines into dates', () => {
 });
 test('distinctTextbook keeps the first occurrence per label', () =>
   expect(distinctTextbook([entry({ id: 1, source_type: 'genki', source_ref: 'Genki L07' }), entry({ id: 2, source_type: 'genki', source_ref: 'Genki L7' })]).map((e) => e.id)).toEqual([1]));
-test('markParts', () =>
-  expect(markParts('同僚と上司も', '上司')).toEqual([{ text: '同僚と', hit: false }, { text: '上司', hit: true }, { text: 'も', hit: false }]));
 test('sourceFile prefers the most recent lesson, then a textbook file', () => {
   const tb = entry({ source_type: 'genki', source_ref: 'Genki L7', file: 'Vocabulary/Genki/Genki-L07.md' });
   expect(sourceFile([tb, entry({ source_type: 'lesson', source_ref: '2024-05-06', file: 'a.md' }), entry({ source_type: 'lesson', source_ref: '2026-12-14', file: 'b.md' })])).toBe('b.md');
@@ -124,4 +122,24 @@ describe('markRuby', () => {
       { hit: false, segs: [{ base: '上司', ruby: 'じょうし' }] },
     ]));
   test('no segments, no groups', () => expect(markRuby([], '上司')).toEqual([]));
+});
+
+describe('itemLinks (toolbar and Word menu share these conditions)', () => {
+  const ref = { normTerm: 'たべもの', term: '食べ物（たべもの）', reading: null, gloss: null, kind: 'vocab', sources: [], lessonCount: 1 };
+  const loaded: WordResponse = { word: null, occurrences: [entry({ source_type: 'lesson', file: 'Lessons/a.md' })], mentions: [] };
+  test('an open word links to Jisho by its base text and to its note', () =>
+    expect(itemLinks({ type: 'word', word: ref }, loaded, '/v')).toEqual({
+      jisho: 'https://jisho.org/search/' + encodeURIComponent('食べ物'),
+      note: 'obsidian://open?path=' + encodeURIComponent('/v/Lessons/a.md'),
+    }));
+  test('nothing open, or a grammar point open: neither link', () => {
+    expect(itemLinks(null, null, '/v')).toEqual({ jisho: null, note: null });
+    expect(itemLinks({ type: 'grammar-point', slug: 'te-form' }, loaded, '/v')).toEqual({ jisho: null, note: null });
+  });
+  test('no vault path, word not loaded yet, or no source file: no note link', () => {
+    const open = { type: 'word', word: ref } as const;
+    expect(itemLinks(open, loaded, null).note).toBeNull();
+    expect(itemLinks(open, null, '/v').note).toBeNull();
+    expect(itemLinks(open, { word: null, occurrences: [], mentions: [] }, '/v').note).toBeNull();
+  });
 });

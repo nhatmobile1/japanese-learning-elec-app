@@ -16,7 +16,6 @@
     "app:build": "npm run build && npm run build:server && npm run build:shell && node scripts/copy-grammar-data.mjs && electron-builder --mac"
   },
   "devDependencies": {
-    "@fontsource/noto-sans-jp": "^5.2.9",
     "@hono/node-server": "^2.0.8",
     "@types/node": "^26.1.0",
     "@types/react": "^19.2.17",

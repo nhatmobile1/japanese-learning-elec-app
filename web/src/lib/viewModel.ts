@@ -1,7 +1,8 @@
 /** Pure view models: server responses → list rows, groups and occurrence labels. */
-import type { Entry, GrammarPointSummary, SearchResultWord } from '../types';
+import type { Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
 import { cleanGloss, formatDate, formatMonth, isIsoDate, isTextbookSource, sourceLabel, splitLine, textbookTags } from './content';
-import type { RubySegment } from './furigana';
+import { parseFurigana, type RubySegment } from './furigana';
+import { jishoUrl, obsidianUrl } from './request';
 
 export interface WordRef {
   normTerm: string | null;
@@ -228,23 +229,6 @@ export function distinctTextbook(occurrences: Entry[]): Entry[] {
   return out;
 }
 
-export function markParts(text: string, term: string): { text: string; hit: boolean }[] {
-  if (!term) return [{ text, hit: false }];
-  const parts: { text: string; hit: boolean }[] = [];
-  let i = 0;
-  while (i < text.length) {
-    const j = text.indexOf(term, i);
-    if (j < 0) {
-      parts.push({ text: text.slice(i), hit: false });
-      break;
-    }
-    if (j > i) parts.push({ text: text.slice(i, j), hit: false });
-    parts.push({ text: term, hit: true });
-    i = j + term.length;
-  }
-  return parts.length ? parts : [{ text, hit: false }];
-}
-
 export interface MarkGroup {
   hit: boolean;
   segs: RubySegment[];
@@ -297,4 +281,22 @@ export function sourceFile(occurrences: Entry[]): string | null {
   if (lessons.length) return lessons[0].file;
   const tb = occurrences.find((e) => e.source_type !== 'lesson');
   return tb ? tb.file : null;
+}
+
+/**
+ * The open item's external links (design §7.1), null where the action cannot apply: only an open
+ * word has them, and its note needs the loaded word, a vault path and a source file. The toolbar
+ * buttons are disabled, and the Word menu items do nothing, exactly when these are null.
+ */
+export function itemLinks(
+  open: OpenItem | null,
+  word: WordResponse | null,
+  vaultPath: string | null,
+): { jisho: string | null; note: string | null } {
+  if (open?.type !== 'word') return { jisho: null, note: null };
+  const lookup = parseFurigana(open.word.term)
+    .map((s) => s.base)
+    .join('');
+  const file = word ? sourceFile(word.occurrences) : null;
+  return { jisho: lookup ? jishoUrl(lookup) : null, note: vaultPath && file ? obsidianUrl(vaultPath, file) : null };
 }

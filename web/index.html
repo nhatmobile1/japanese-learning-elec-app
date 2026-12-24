@@ -3,24 +3,12 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>語 Japanese Learning</title>
+    <title>Japanese Learning</title>
     <script>
-      // Paint guard: the new window's last background, before any stylesheet loads.
+      // Paint guard: the window's last background, before any stylesheet loads.
       try {
         var bg = localStorage.getItem('paint.bg');
         if (bg && /^#[0-9a-f]{6}$/i.test(bg)) document.documentElement.style.background = bg;
-      } catch (e) {}
-    </script>
-    <script>
-      try {
-        var d = document.documentElement.dataset;
-        if (localStorage.getItem('theme') === 'dark') d.theme = 'dark';
-        // Keep these whitelists in sync with web/src/settings.ts.
-        var pal = localStorage.getItem('palette');
-        d.palette =
-          ['ruri', 'wakakusa', 'kikyo', 'ponyo', 'jisho'].indexOf(pal) >= 0
-            ? pal
-            : 'ruri';
       } catch (e) {}
     </script>
   </head>

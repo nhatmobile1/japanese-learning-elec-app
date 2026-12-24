@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Section } from '../lib/nav';
 import { obsidianUrl } from '../lib/request';
-import { openKey } from '../lib/viewModel';
+import { itemLinks, openKey } from '../lib/viewModel';
 import { getPrefs, setPref, usePrefs } from './appearance';
 import { openExternal } from './external';
 import GrammarArticle from './GrammarArticle';
@@ -12,8 +12,51 @@ import Toolbar from './Toolbar';
 import { useLibrary } from './useLibrary';
 import WordDetail from './WordDetail';
 
+/** The ids the menu bar sends on `menu-action` (electron/menu.ts); each names one window action. */
+const WINDOW_ACTIONS = [
+  'section:all',
+  'section:vocab',
+  'section:grammar',
+  'section:sentence',
+  'section:guide',
+  'toggle-sidebar',
+  'focus-search',
+  'toggle-settings',
+  'nav:back',
+  'nav:forward',
+  'word:jisho',
+  'word:obsidian',
+] as const;
+type WindowAction = (typeof WINDOW_ACTIONS)[number];
+
+function isWindowAction(id: string): id is WindowAction {
+  return (WINDOW_ACTIONS as readonly string[]).includes(id);
+}
+
+const SECTION_ACTIONS: Record<string, Section> = {
+  'section:all': 'all',
+  'section:vocab': 'vocab',
+  'section:grammar': 'grammar',
+  'section:sentence': 'sentence',
+  'section:guide': 'guide',
+};
+
 /** ⌘1–⌘5 (design §6). */
-const SECTION_KEYS: Record<string, Section> = { '1': 'all', '2': 'vocab', '3': 'grammar', '4': 'sentence', '5': 'guide' };
+const SECTION_KEYS: Record<string, WindowAction> = {
+  '1': 'section:all',
+  '2': 'section:vocab',
+  '3': 'section:grammar',
+  '4': 'section:sentence',
+  '5': 'section:guide',
+};
+
+/**
+ * A shortcut that is also a menu accelerator could reach both the page's keydown handler and the
+ * menu. Electron's menu normally consumes the key, but should both arrive, the second (same action,
+ * other source, within this many ms) is dropped: a toggle never cancels itself, Back never goes two
+ * steps. A held key still repeats, since its repeats come from one source.
+ */
+const DOUBLE_FIRE_MS = 500;
 
 /** True when typing a character into `el` would insert text (so `/` must not be taken over). */
 function isTextEntry(el: Element | null): boolean {
@@ -53,6 +96,63 @@ export default function AppWindow(): JSX.Element {
     setPref('sidebar', !hiding);
   }, []);
 
+  const focusSearch = useCallback(() => {
+    searchRef.current?.focus();
+    searchRef.current?.select();
+  }, []);
+  const back = useCallback(() => dispatch({ type: 'back' }), [dispatch]);
+  const forward = useCallback(() => dispatch({ type: 'forward' }), [dispatch]);
+
+  // Look up / Open in Obsidian do nothing when the toolbar shows them disabled (no word open, a
+  // grammar point open, or no vault path or source file for the note).
+  const { detail } = lib;
+  const vaultPath = lib.status?.vaultPath ?? null;
+  const links = itemLinks(detail.open, detail.word, vaultPath);
+  const lookUpOnJisho = (): void => {
+    if (links.jisho) openExternal(links.jisho);
+  };
+  const openInObsidian = (): void => {
+    if (links.note) openExternal(links.note);
+  };
+
+  const run = (id: WindowAction): void => {
+    const section = SECTION_ACTIONS[id];
+    if (section) dispatch({ type: 'section', section });
+    else if (id === 'toggle-sidebar') toggleSidebar();
+    else if (id === 'toggle-settings') toggleSettings();
+    else if (id === 'focus-search') focusSearch();
+    else if (id === 'nav:back') back();
+    else if (id === 'nav:forward') forward();
+    else if (id === 'word:jisho') lookUpOnJisho();
+    else if (id === 'word:obsidian') openInObsidian();
+  };
+  const runRef = useRef(run);
+  useLayoutEffect(() => {
+    runRef.current = run;
+  });
+
+  const lastFired = useRef<{ id: WindowAction; source: 'key' | 'menu'; at: number } | null>(null);
+  /** Runs a shortcut's or a menu item's action, once per key press (see DOUBLE_FIRE_MS). */
+  const fire = useCallback((id: WindowAction, source: 'key' | 'menu') => {
+    const now = performance.now();
+    const last = lastFired.current;
+    if (last && last.id === id && last.source !== source && now - last.at < DOUBLE_FIRE_MS) {
+      lastFired.current = null;
+      return;
+    }
+    lastFired.current = { id, source, at: now };
+    runRef.current(id);
+  }, []);
+
+  // The menu bar (Electron only): each item runs the same function as its shortcut and button.
+  useEffect(
+    () =>
+      window.desktop?.onMenuAction((id) => {
+        if (isWindowAction(id)) fire(id, 'menu');
+      }),
+    [fire],
+  );
+
   // A mousedown outside the panel and the Settings button closes it. React's handlers (on #root)
   // run before this document listener, and nothing is prevented, so the click still does its job.
   useEffect(() => {
@@ -73,31 +173,31 @@ export default function AppWindow(): JSX.Element {
       if (!e.metaKey || e.altKey || e.shiftKey) return;
       if (e.key === ',' && !e.ctrlKey) {
         e.preventDefault();
-        toggleSettings();
+        fire('toggle-settings', 'key');
         return;
       }
       if (e.ctrlKey) {
         if (e.code === 'KeyS') {
           e.preventDefault();
-          toggleSidebar();
+          fire('toggle-sidebar', 'key');
         }
         return;
       }
       const section = SECTION_KEYS[e.key];
       if (section) {
         e.preventDefault();
-        dispatch({ type: 'section', section });
+        fire(section, 'key');
       } else if (e.key === '[') {
         e.preventDefault();
-        dispatch({ type: 'back' });
+        fire('nav:back', 'key');
       } else if (e.key === ']') {
         e.preventDefault();
-        dispatch({ type: 'forward' });
+        fire('nav:forward', 'key');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dispatch, toggleSidebar, toggleSettings]);
+  }, [fire]);
 
   // ⌘F and / focus the search field; Esc clears it (design §10). Esc belongs to Settings while it is open.
   useEffect(() => {
@@ -108,23 +208,20 @@ export default function AppWindow(): JSX.Element {
         if (!plain || e.shiftKey || settingsOpen || e.defaultPrevented || query === '') return;
         e.preventDefault();
         dispatch({ type: 'query', query: '' });
-      } else if (
-        (e.key === 'f' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) ||
-        (e.key === '/' && plain && !isTextEntry(document.activeElement))
-      ) {
+      } else if (e.key === 'f' && e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey) {
         e.preventDefault();
-        searchRef.current?.focus();
-        searchRef.current?.select();
+        fire('focus-search', 'key');
+      } else if (e.key === '/' && plain && !isTextEntry(document.activeElement)) {
+        e.preventDefault();
+        focusSearch();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [dispatch, query, settingsOpen]);
+  }, [dispatch, fire, focusSearch, query, settingsOpen]);
 
-  const { detail } = lib;
   const detailKey = detail.open ? openKey(detail.open) : null;
   const detailRef = useRef<HTMLElement>(null);
-  const vaultPath = lib.status?.vaultPath ?? null;
 
   // A newly opened item starts at the top of the detail pane.
   useLayoutEffect(() => {
@@ -144,7 +241,12 @@ export default function AppWindow(): JSX.Element {
       {/* Right after the sidebar in the DOM, so Tab runs Settings button → panel → toolbar. */}
       {settingsOpen && <SettingsPanel onClose={closeSettings} />}
       <div className="main">
-        <Toolbar lib={lib} onToggleSidebar={toggleSidebar} />
+        <Toolbar
+          lib={lib}
+          actions={{ toggleSidebar, back, forward, lookUpOnJisho, openInObsidian }}
+          canJisho={links.jisho !== null}
+          canObsidian={links.note !== null}
+        />
         <div className="body">
           <ListPane lib={lib} searchRef={searchRef} />
           <main className="detail" ref={detailRef}>

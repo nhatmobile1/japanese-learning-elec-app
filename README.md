@@ -33,10 +33,28 @@ Grammar data reads live from `~/Documents/projects/japanese-grammar-app/data`
 when present, else the bundled `grammar-data/` fallback
 (refresh with `node scripts/copy-grammar-data.mjs`).
 
-## Search & views
+## The window
 
-`/` or ⌘F focuses search; one box finds kanji, kana, romaji slugs, and English
-across vocab, sentences, your grammar notes, and reference grammar points
-(参 badge). ⌘1–4 switch All · Vocab · Grammar · Sentences. The Grammar view
-has 参考 Reference (JLPT-grouped Tofugu + custom points, cross-linked to your
-lesson notes) and ノート My notes. Wide windows show list + detail side by side.
+A three-pane Mac window: sidebar | list | detail, with a toolbar on top.
+The sidebar picks a section — All · Vocabulary · Grammar notes · Sentences,
+one entry per textbook (Genki, Quartet I), and the Grammar guide (Tofugu +
+custom points, filtered by JLPT level or Lessons). The search box searches
+inside the current section and finds kanji, kana and English. The
+toolbar has hide/show sidebar, Back/Forward, and Look up on Jisho / Open in
+Obsidian for the open word. Every toolbar item is also in the menu bar.
+
+| Key | Action |
+|---|---|
+| ↑ / ↓ | move the selection, from the search field or the list |
+| ⌘F or / | focus search |
+| Esc | close Settings, otherwise clear the search |
+| ⌘1–⌘5 | All · Vocabulary · Grammar notes · Sentences · Grammar guide |
+| ⌘[ / ⌘] | Back / Forward |
+| ⌃⌘S | hide/show sidebar |
+| ⇧⌘J / ⇧⌘O | Look up on Jisho / Open in Obsidian (app only) |
+| ⌘, | Settings |
+
+**Settings** (sidebar foot, or ⌘,): five themes (瑠璃と月, 若草, 桔梗, ポニョ, 辞書),
+Appearance Auto/Light/Dark, headword and Japanese text fonts, serif or sans
+English definitions, and text size. They are kept per machine and apply
+before the window first paints.

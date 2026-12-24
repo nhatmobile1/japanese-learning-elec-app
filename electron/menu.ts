@@ -22,15 +22,31 @@ export function installMenu(getWin: () => BrowserWindow | null): void {
     {
       label: 'View',
       submenu: [
-        { label: 'All', accelerator: 'Cmd+1', click: send('view:all') },
-        { label: 'Vocab', accelerator: 'Cmd+2', click: send('view:vocab') },
-        { label: 'Grammar', accelerator: 'Cmd+3', click: send('view:grammar') },
-        { label: 'Sentences', accelerator: 'Cmd+4', click: send('view:sentence') },
+        { label: 'All', accelerator: 'Cmd+1', click: send('section:all') },
+        { label: 'Vocabulary', accelerator: 'Cmd+2', click: send('section:vocab') },
+        { label: 'Grammar Notes', accelerator: 'Cmd+3', click: send('section:grammar') },
+        { label: 'Sentences', accelerator: 'Cmd+4', click: send('section:sentence') },
+        { label: 'Grammar Guide', accelerator: 'Cmd+5', click: send('section:guide') },
         { type: 'separator' },
-        { label: 'Focus Search', accelerator: 'Cmd+F', click: send('focus-search') },
+        { label: 'Show/Hide Sidebar', accelerator: 'Ctrl+Cmd+S', click: send('toggle-sidebar') },
+        { label: 'Search', accelerator: 'Cmd+F', click: send('focus-search') },
         { type: 'separator' },
         { role: 'togglefullscreen' },
-        { role: 'toggleDevTools' },
+        ...(app.isPackaged ? [] : [{ role: 'toggleDevTools' } as const]),
+      ],
+    },
+    {
+      label: 'Go',
+      submenu: [
+        { label: 'Back', accelerator: 'Cmd+[', click: send('nav:back') },
+        { label: 'Forward', accelerator: 'Cmd+]', click: send('nav:forward') },
+      ],
+    },
+    {
+      label: 'Word',
+      submenu: [
+        { label: 'Look Up on Jisho', accelerator: 'Shift+Cmd+J', click: send('word:jisho') },
+        { label: 'Open in Obsidian', accelerator: 'Shift+Cmd+O', click: send('word:obsidian') },
       ],
     },
     { role: 'windowMenu' }, // minimize, zoom, close(⌘W → our hide handler)

@@ -1,12 +1,11 @@
 /*
- * The new three-pane window (served at ?ui=next).
+ * The three-pane window.
  * Colours come only from the custom properties appearance.ts sets on <html>
  * (cssVars: --bg --content --ink --muted --line --accent --accent2 --side
  * --chrome --ink2 --chrome-text --line2 --sel --sel-ink --sel-idle
  * --sel-idle-ink --field --placeholder --mark --focus --n5 … --n1).
  * --chrome-text is the muted text colour on the sidebar and toolbar tints;
  * --ink2 is secondary text on --content / --bg.
- * Later tasks append their own labelled sections at the end.
  */
 
 /* ===== Tokens and base ===== */
