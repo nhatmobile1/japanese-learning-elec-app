@@ -683,3 +683,266 @@ h1.tb-title {
   background: var(--sel);
   color: var(--sel-ink);
 }
+
+/* ===== Detail pane: word header (Task 12) ===== */
+
+.detail-in {
+  max-width: 720px;
+  padding: 30px 40px 48px;
+}
+
+.wd-hw-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+}
+
+h1.wd-hw {
+  margin: 0;
+  font: 600 46px/1.2 var(--hw);
+  letter-spacing: 0.01em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* The Ruby span inside carries lang="ja"; the headword keeps the headword face. */
+h1.wd-hw [lang='ja'] {
+  font-family: inherit;
+}
+
+h1.wd-hw.long {
+  font-size: 28px;
+  line-height: 1.6;
+}
+
+.wd-reading {
+  font-size: 17px;
+  color: var(--accent);
+}
+
+.wd-gloss {
+  margin: 8px 0 0;
+  font: 19px/1.45 var(--gloss);
+  color: var(--ink);
+}
+
+.wd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin: 14px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ===== Detail pane: sections and occurrence rows (Task 12) ===== */
+
+.wd-sec {
+  margin-top: 30px;
+}
+
+.wd-sec h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  margin: 0;
+  padding-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  border-bottom: 1px solid var(--line2);
+}
+
+.wd-sec h2 .count {
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.occ {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.occ-row {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr);
+  column-gap: 14px;
+  padding: 9px 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* Lines up with the first Japanese line (15px at 1.9 leaves ~7px above the glyphs). */
+.occ-ref {
+  min-width: 0;
+  padding-top: 5px;
+  font-size: 12px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.occ-open {
+  display: block;
+  max-width: 100%;
+  margin: -2px -4px;
+  padding: 2px 4px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: default;
+}
+
+.occ-open:hover time,
+.occ-open:hover .occ-sect {
+  text-decoration: underline;
+}
+
+/* A grammar-note slug is long; inside the 104px cell its tag wraps instead of overflowing. */
+.occ-ref .tag {
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.occ-sect {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.occ-body {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.occ-ja {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.9;
+  color: var(--ink);
+}
+
+.occ-en {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+
+.occ-kid {
+  margin: 4px 0 0 16px;
+}
+
+.occ-kid .occ-ja {
+  font-size: 14px;
+}
+
+.occ-ctx {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.8;
+  color: var(--muted);
+}
+
+.occ-line.nested {
+  margin-left: 16px;
+}
+
+rt {
+  font-size: 0.5em;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* Highlighted term: --ink on --mark (a covered pair); its ruby takes the same ink. */
+mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--mark);
+  color: var(--ink);
+}
+
+mark rt {
+  color: var(--ink);
+}
+
+/* ===== Detail pane: date chips, more, related grammar, error (Task 12) ===== */
+
+.wd-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-date {
+  display: inline-block;
+  padding: 2px 7px;
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  background: transparent;
+  font-size: 12px;
+  color: var(--ink2);
+  font-variant-numeric: tabular-nums;
+  cursor: default;
+}
+
+button.wd-date:hover {
+  border-color: var(--muted);
+  color: var(--ink);
+}
+
+.wd-more {
+  margin-top: 10px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  color: var(--accent);
+  cursor: default;
+}
+
+.wd-more:hover {
+  text-decoration: underline;
+}
+
+.wd-refs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.wd-refs li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.wd-ref {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 15px;
+  color: var(--accent);
+  text-align: left;
+  cursor: default;
+}
+
+.wd-ref:hover {
+  text-decoration: underline;
+}
+
+.wd-error {
+  margin: 30px 0 0;
+  color: var(--ink2);
+}

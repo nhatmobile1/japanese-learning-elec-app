@@ -1,6 +1,7 @@
 /** Pure view models: server responses → list rows, groups and occurrence labels. */
 import type { Entry, GrammarPointSummary, SearchResultWord } from '../types';
-import { cleanGloss, formatDate, formatMonth, isIsoDate, sourceLabel, splitLine, textbookTags } from './content';
+import { cleanGloss, formatDate, formatMonth, isIsoDate, isTextbookSource, sourceLabel, splitLine, textbookTags } from './content';
+import type { RubySegment } from './furigana';
 
 export interface WordRef {
   normTerm: string | null;
@@ -218,7 +219,7 @@ export function distinctTextbook(occurrences: Entry[]): Entry[] {
   const seen = new Set<string>();
   const out: Entry[] = [];
   for (const e of occurrences) {
-    if (e.source_type === 'lesson') continue;
+    if (!isTextbookSource(e.source_type)) continue;
     const label = sourceLabel(e.source_ref);
     if (seen.has(label)) continue;
     seen.add(label);
@@ -242,6 +243,51 @@ export function markParts(text: string, term: string): { text: string; hit: bool
     i = j + term.length;
   }
   return parts.length ? parts : [{ text, hit: false }];
+}
+
+export interface MarkGroup {
+  hit: boolean;
+  segs: RubySegment[];
+}
+
+/**
+ * Highlight literal occurrences of `term` in a furigana line. Matching runs over the
+ * concatenated base text, so a term split across ruby segments (食 / べ / 物) is still found.
+ * Plain segments are cut at the match edges; a ruby segment the match touches is marked whole,
+ * ruby included. Consecutive pieces with the same state form one group.
+ */
+export function markRuby(segs: RubySegment[], term: string): MarkGroup[] {
+  const text = segs.map((s) => s.base).join('');
+  const hits: [number, number][] = [];
+  if (term) {
+    for (let j = text.indexOf(term); j >= 0; j = text.indexOf(term, j + term.length)) hits.push([j, j + term.length]);
+  }
+  const hitAt = (i: number): boolean => hits.some(([a, b]) => i >= a && i < b);
+  const groups: MarkGroup[] = [];
+  const add = (seg: RubySegment, hit: boolean): void => {
+    const last = groups[groups.length - 1];
+    if (last && last.hit === hit) last.segs.push(seg);
+    else groups.push({ hit, segs: [seg] });
+  };
+  let pos = 0;
+  for (const seg of segs) {
+    const start = pos;
+    const end = pos + seg.base.length;
+    pos = end;
+    if (seg.ruby !== undefined) {
+      add(seg, hits.some(([a, b]) => a < end && b > start));
+      continue;
+    }
+    let i = start;
+    while (i < end) {
+      const hit = hitAt(i);
+      let k = i + 1;
+      while (k < end && hitAt(k) === hit) k++;
+      add({ base: text.slice(i, k) }, hit);
+      i = k;
+    }
+  }
+  return groups;
 }
 
 export function sourceFile(occurrences: Entry[]): string | null {

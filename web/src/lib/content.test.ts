@@ -33,6 +33,11 @@ describe('source labels', () => {
       { sourceType: 'genki', sourceRef: 'Genki L07' }, { sourceType: 'lesson', sourceRef: '2024-05-06' },
       { sourceType: 'genki', sourceRef: 'Genki L7' }, { sourceType: 'quartet', sourceRef: 'Quartet I L4' },
     ])).toEqual(['Genki 7', 'Quartet I 4']));
+  test('textbookTags keeps only genki and quartet sources (a grammar-note is not a textbook)', () =>
+    expect(textbookTags([
+      { sourceType: 'grammar-note', sourceRef: 'transitive-intransitive-verbs' },
+      { sourceType: 'quartet', sourceRef: 'Quartet I L4' },
+    ])).toEqual(['Quartet I 4']));
 });
 
 describe('splitLine', () => {
@@ -42,6 +47,8 @@ describe('splitLine', () => {
     ['バイト - part-time job', 'バイト', 'part-time job'],
     ['還付（かんぷ）をもらいました', '還付（かんぷ）をもらいました', ''],
     ['スーパー（すーぱー）— supermarket', 'スーパー（すーぱー）', 'supermarket'],
+    ['The **を → が** swap', 'The を → が swap', ''],
+    ['**大事**（だいじ） - *important*', '大事（だいじ）', 'important'],
   ])('%s', (raw, ja, en) => expect(splitLine(raw)).toEqual({ ja, en }));
 });
 

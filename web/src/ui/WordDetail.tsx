@@ -1,0 +1,204 @@
+import { useState, type JSX, type ReactNode } from 'react';
+import { cleanGloss, formatDate, formatMonth, isTextbookSource, textbookTags } from '../lib/content';
+import { parseFurigana } from '../lib/furigana';
+import { distinctTextbook, foldLessons } from '../lib/viewModel';
+import type { Entry } from '../types';
+import { Occurrence } from './Occurrence';
+import { Ruby } from './Ruby';
+import type { Library } from './useLibrary';
+
+/** Terms longer than this use the smaller headword size (same rule as the list's rows). */
+const LONG_TERM = 9;
+/** Mentions shown before "Show all N". */
+const MENTIONS_SHOWN = 8;
+
+const byDateDesc = (a: Entry, b: Entry): number =>
+  a.source_ref < b.source_ref ? 1 : a.source_ref > b.source_ref ? -1 : 0;
+
+/** "2024-05-09" → "May 2024"; null for anything that is not a date. */
+function month(s: string | null | undefined): string | null {
+  return s && /^\d{4}-\d{2}/.test(s) ? formatMonth(s) : null;
+}
+
+function Section({ title, count, children }: { title: string; count: number; children: ReactNode }): JSX.Element {
+  return (
+    <section className="wd-sec">
+      <h2>
+        {title} <span className="count">{count.toLocaleString('en-US')}</span>
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Detail pane for a word, grammar note or sentence (design §7.3). The parent keys it by open item. */
+export default function WordDetail({
+  lib,
+  onOpenNote,
+}: {
+  lib: Library;
+  onOpenNote: (file: string) => void;
+}): JSX.Element {
+  const { open, word: data, loading, error } = lib.detail;
+  const [allMentions, setAllMentions] = useState(false);
+  if (open?.type !== 'word') return <div className="detail-in" />;
+
+  const w = open.word;
+  const canOpen = Boolean(lib.status?.vaultPath);
+  // A term can carry its own furigana (上手（じょうず）). A short headword shows the bare term with
+  // the reading beside it; a long one (a sentence) keeps the furigana as ruby.
+  const termSegs = parseFurigana(w.term);
+  const termBase = termSegs.map((s) => s.base).join('');
+  const long = termBase.length > LONG_TERM;
+  const termRuby = termSegs.some((s) => s.ruby !== undefined);
+  const reading = w.reading ?? (termRuby && !long ? termSegs.map((s) => s.ruby ?? s.base).join('') : null);
+  const gloss = cleanGloss(w.gloss ?? data?.word?.gloss ?? null);
+  const lessons = w.lessonCount;
+  const first = month(data?.word?.first_seen);
+  const last = month(data?.word?.last_seen);
+  const meta: ReactNode[] = [];
+  if (gloss.pos) meta.push(<span key="pos">{gloss.pos}</span>);
+  for (const t of textbookTags(w.sources)) {
+    meta.push(
+      <span key={'tb:' + t} className="tag">
+        {t}
+      </span>,
+    );
+  }
+  if (lessons > 0) meta.push(<span key="n">{lessons === 1 ? '1 lesson' : `${lessons.toLocaleString('en-US')} lessons`}</span>);
+  if (first && last && first !== last) meta.push(<span key="span">{`${first} – ${last}`}</span>);
+
+  const header = (
+    <header className="wd-head">
+      <div className="wd-hw-line">
+        <h1 className={long ? 'wd-hw long' : 'wd-hw'}>
+          {long ? <Ruby text={w.term} /> : <span lang="ja">{termBase}</span>}
+        </h1>
+        {reading && reading !== w.term && reading !== termBase && (
+          <span className="wd-reading" lang="ja">
+            {reading}
+          </span>
+        )}
+      </div>
+      {gloss.text && <p className="wd-gloss">{gloss.text}</p>}
+      {meta.length > 0 && (
+        <div className="wd-meta">
+          {meta.flatMap((m, i) =>
+            i === 0
+              ? [m]
+              : [
+                  <span key={'dot' + i} className="wd-dot" aria-hidden="true">
+                    ·
+                  </span>,
+                  m,
+                ],
+          )}
+        </div>
+      )}
+    </header>
+  );
+
+  let body: ReactNode = null;
+  if (error) {
+    body = <p className="wd-error">{error}</p>;
+  } else if (!loading && data) {
+    const occ = data.occurrences;
+    const textbook = distinctTextbook(occ);
+    const lessonOcc = occ.filter((e) => e.source_type === 'lesson').sort(byDateDesc);
+    // Grammar notes (and any other non-textbook source) sit with the lesson notes, after them.
+    const otherNotes = occ.filter((e) => e.source_type !== 'lesson' && !isTextbookSource(e.source_type));
+    const fold = foldLessons(w.term, lessonOcc);
+    const plain = fold.folded ? lessonOcc.filter((e) => !fold.notes.includes(e)) : [];
+    const notes = [...fold.notes, ...otherNotes];
+    const mentions = data.mentions;
+    const shownMentions = allMentions ? mentions : mentions.slice(0, MENTIONS_SHOWN);
+    const refs = data.grammarRefs ?? [];
+
+    body = (
+      <>
+        {textbook.length > 0 && (
+          <Section title="Textbook" count={textbook.length}>
+            <ol className="occ">
+              {textbook.map((e) => (
+                <Occurrence key={e.id} entry={e} onOpenNote={onOpenNote} canOpen={canOpen} />
+              ))}
+            </ol>
+          </Section>
+        )}
+        {plain.length > 0 && (
+          <Section title="Studied on" count={plain.length}>
+            <ul className="wd-dates">
+              {plain.map((e) => (
+                <li key={e.id}>
+                  {canOpen && e.file ? (
+                    <button
+                      type="button"
+                      className="wd-date"
+                      aria-label={`Open the note of ${formatDate(e.source_ref)} in Obsidian`}
+                      title="Open this note in Obsidian"
+                      onClick={() => onOpenNote(e.file)}
+                    >
+                      <time dateTime={e.source_ref}>{formatDate(e.source_ref)}</time>
+                    </button>
+                  ) : (
+                    <time className="wd-date" dateTime={e.source_ref}>
+                      {formatDate(e.source_ref)}
+                    </time>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {notes.length > 0 && (
+          <Section title={fold.folded ? 'Lesson notes' : 'Lessons'} count={notes.length}>
+            <ol className="occ">
+              {notes.map((e) => (
+                <Occurrence key={e.id} entry={e} onOpenNote={onOpenNote} canOpen={canOpen} />
+              ))}
+            </ol>
+          </Section>
+        )}
+        {mentions.length > 0 && (
+          <Section title="Mentioned in" count={mentions.length}>
+            <ol className="occ">
+              {shownMentions.map((e) => (
+                <Occurrence key={e.id} entry={e} mark={termBase} onOpenNote={onOpenNote} canOpen={canOpen} />
+              ))}
+            </ol>
+            {!allMentions && mentions.length > MENTIONS_SHOWN && (
+              <button type="button" className="wd-more" onClick={() => setAllMentions(true)}>
+                {`Show all ${mentions.length.toLocaleString('en-US')}`}
+              </button>
+            )}
+          </Section>
+        )}
+        {refs.length > 0 && (
+          <Section title="Related grammar" count={refs.length}>
+            <ul className="wd-refs">
+              {refs.map((g) => (
+                <li key={g.slug}>
+                  <button
+                    type="button"
+                    className="wd-ref"
+                    onClick={() => lib.dispatch({ type: 'link', open: { type: 'grammar-point', slug: g.slug } })}
+                  >
+                    <span lang="ja">{g.title}</span>
+                  </button>
+                  {g.jlptLevel && <span className={`tag ${g.jlptLevel.toLowerCase()}`}>{g.jlptLevel}</span>}
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+      </>
+    );
+  }
+
+  return (
+    <div className="detail-in">
+      {header}
+      {body}
+    </div>
+  );
+}

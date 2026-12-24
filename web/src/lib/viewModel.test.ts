@@ -1,9 +1,10 @@
-import { expect, test } from 'vitest';
+import { describe, expect, test } from 'vitest';
 import type { Entry, SearchResultWord } from '../types';
 import {
   distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch,
-  markParts, occurrenceRef, sentenceRow, sourceFile, wordRow,
+  markParts, markRuby, occurrenceRef, sentenceRow, sourceFile, wordRow,
 } from './viewModel';
+import { parseFurigana } from './furigana';
 
 function word(p: Partial<SearchResultWord> = {}): SearchResultWord {
   return { normTerm: 'x', term: 'x', reading: null, gloss: null, kind: 'vocab', occurrenceCount: 1, lessonCount: 0, sources: [], score: 1, ...p };
@@ -70,4 +71,57 @@ test('sourceFile prefers the most recent lesson, then a textbook file', () => {
   expect(sourceFile([tb, entry({ source_type: 'lesson', source_ref: '2024-05-06', file: 'a.md' }), entry({ source_type: 'lesson', source_ref: '2026-12-14', file: 'b.md' })])).toBe('b.md');
   expect(sourceFile([tb])).toBe('Vocabulary/Genki/Genki-L07.md');
   expect(sourceFile([])).toBeNull();
+});
+
+test('distinctTextbook keeps only genki and quartet occurrences', () =>
+  expect(distinctTextbook([
+    entry({ id: 1, source_type: 'lesson', source_ref: '2026-12-14' }),
+    entry({ id: 2, source_type: 'grammar-note', source_ref: 'transitive-intransitive-verbs' }),
+    entry({ id: 3, source_type: 'quartet', source_ref: 'Quartet I L4' }),
+    entry({ id: 4, source_type: 'genki', source_ref: 'Genki L07' }),
+  ]).map((e) => e.id)).toEqual([3, 4]));
+
+describe('markRuby', () => {
+  test('a hit inside one plain segment splits it', () =>
+    expect(markRuby([{ base: '同僚と上司も' }], '上司')).toEqual([
+      { hit: false, segs: [{ base: '同僚と' }] },
+      { hit: true, segs: [{ base: '上司' }] },
+      { hit: false, segs: [{ base: 'も' }] },
+    ]));
+  test('a hit covering a whole ruby segment keeps its ruby', () =>
+    expect(markRuby(parseFurigana('上司（じょうし）と'), '上司')).toEqual([
+      { hit: true, segs: [{ base: '上司', ruby: 'じょうし' }] },
+      { hit: false, segs: [{ base: 'と' }] },
+    ]));
+  test('a hit across several ruby segments is one highlight', () =>
+    expect(markRuby(parseFurigana('食べ物（たべもの）が好き'), '食べ物')).toEqual([
+      { hit: true, segs: [{ base: '食', ruby: 'た' }, { base: 'べ' }, { base: '物', ruby: 'もの' }] },
+      { hit: false, segs: [{ base: 'が好き' }] },
+    ]));
+  test('a hit spanning plain and ruby segments splits only the plain ones', () =>
+    expect(markRuby([{ base: '肉を' }, { base: '食', ruby: 'た' }, { base: 'べる' }], 'を食べ')).toEqual([
+      { hit: false, segs: [{ base: '肉' }] },
+      { hit: true, segs: [{ base: 'を' }, { base: '食', ruby: 'た' }, { base: 'べ' }] },
+      { hit: false, segs: [{ base: 'る' }] },
+    ]));
+  test('a hit covering part of a ruby segment marks the whole segment', () =>
+    expect(markRuby([{ base: 'お母さん', ruby: 'おかあさん' }, { base: 'は' }], '母')).toEqual([
+      { hit: true, segs: [{ base: 'お母さん', ruby: 'おかあさん' }] },
+      { hit: false, segs: [{ base: 'は' }] },
+    ]));
+  test('two hits in one line', () =>
+    expect(markRuby([{ base: '上司' , ruby: 'じょうし' }, { base: 'と上司' }], '上司')).toEqual([
+      { hit: true, segs: [{ base: '上司', ruby: 'じょうし' }] },
+      { hit: false, segs: [{ base: 'と' }] },
+      { hit: true, segs: [{ base: '上司' }] },
+    ]));
+  test('no hit leaves the segments as they are', () =>
+    expect(markRuby([{ base: '同僚' , ruby: 'どうりょう' }, { base: 'と' }], '上司')).toEqual([
+      { hit: false, segs: [{ base: '同僚', ruby: 'どうりょう' }, { base: 'と' }] },
+    ]));
+  test('an empty mark highlights nothing', () =>
+    expect(markRuby([{ base: '上司', ruby: 'じょうし' }], '')).toEqual([
+      { hit: false, segs: [{ base: '上司', ruby: 'じょうし' }] },
+    ]));
+  test('no segments, no groups', () => expect(markRuby([], '上司')).toEqual([]));
 });

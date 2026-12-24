@@ -55,22 +55,32 @@ export function sourceLabel(sourceRef: string): string {
   return `${m[1]} ${m[2] ?? 'Greetings'}`;
 }
 
-/** Textbook labels for a word's sources: lessons dropped, de-duplicated, order kept. */
+/** Only these source types are textbook chapters; 'lesson' and 'grammar-note' are the owner's notes. */
+export function isTextbookSource(sourceType: string): boolean {
+  return sourceType === 'genki' || sourceType === 'quartet';
+}
+
+/** Textbook labels for a word's sources: non-textbook sources dropped, de-duplicated, order kept. */
 export function textbookTags(sources: { sourceType: string; sourceRef: string }[]): string[] {
   const tags: string[] = [];
   for (const s of sources) {
-    if (s.sourceType === 'lesson') continue;
+    if (!isTextbookSource(s.sourceType)) continue;
     const label = sourceLabel(s.sourceRef);
     if (!tags.includes(label)) tags.push(label);
   }
   return tags;
 }
 
+/** Markdown emphasis markers (`**bold**`, `*em*`) never belong in displayed Japanese. */
+function stripEmphasis(s: string): string {
+  return s.replace(/\*+/g, '').trim();
+}
+
 /** Split "上司（じょうし）- boss" into Japanese and cleaned English parts. */
 export function splitLine(raw: string): { ja: string; en: string } {
   const m = /^(.*?)\s*[-–—](?=\s)\s*(.*)$/s.exec(raw);
-  if (!m) return { ja: raw.trim(), en: '' };
-  return { ja: m[1].trim(), en: cleanGloss(m[2]).text };
+  if (!m) return { ja: stripEmphasis(raw), en: '' };
+  return { ja: stripEmphasis(m[1]), en: cleanGloss(m[2]).text };
 }
 
 export function isIsoDate(s: string): boolean {

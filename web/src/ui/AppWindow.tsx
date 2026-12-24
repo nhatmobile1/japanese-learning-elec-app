@@ -1,11 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type JSX } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import type { Section } from '../lib/nav';
+import { obsidianUrl } from '../lib/request';
 import { openKey } from '../lib/viewModel';
 import { getPrefs, setPref, usePrefs } from './appearance';
+import { openExternal } from './external';
 import ListPane from './ListPane';
 import Sidebar from './Sidebar';
 import Toolbar from './Toolbar';
 import { useLibrary } from './useLibrary';
+import WordDetail from './WordDetail';
 
 /** ⌘1–⌘5 (design §6). */
 const SECTION_KEYS: Record<string, Section> = { '1': 'all', '2': 'vocab', '3': 'grammar', '4': 'sentence', '5': 'guide' };
@@ -79,6 +82,21 @@ export default function AppWindow(): JSX.Element {
 
   const { detail } = lib;
   const detailLoaded = detail.word !== null || detail.point !== null;
+  const detailKey = detail.open ? openKey(detail.open) : null;
+  const detailRef = useRef<HTMLElement>(null);
+  const vaultPath = lib.status?.vaultPath ?? null;
+
+  // A newly opened item starts at the top of the detail pane.
+  useLayoutEffect(() => {
+    if (detailRef.current) detailRef.current.scrollTop = 0;
+  }, [detailKey]);
+
+  const openNote = useCallback(
+    (file: string) => {
+      if (vaultPath && file) openExternal(obsidianUrl(vaultPath, file));
+    },
+    [vaultPath],
+  );
 
   return (
     <div className={sidebar ? 'win' : 'win side-hidden'}>
@@ -87,14 +105,18 @@ export default function AppWindow(): JSX.Element {
         <Toolbar lib={lib} onToggleSidebar={toggleSidebar} />
         <div className="body">
           <ListPane lib={lib} searchRef={searchRef} />
-          {/* Temporary detail pane; replaced by the real detail views in later tasks. */}
-          <main className="detail">
-            <div className="tmp-detail">
-              <p lang="ja">{detail.open ? openKey(detail.open) : 'Nothing open'}</p>
-              <p>
-                {detail.error ?? (detail.loading ? 'Loading…' : detailLoaded ? 'Detail loaded' : 'No detail data')}
-              </p>
-            </div>
+          <main className="detail" ref={detailRef}>
+            {detail.open?.type === 'word' ? (
+              <WordDetail key={detailKey} lib={lib} onOpenNote={openNote} />
+            ) : (
+              /* Temporary placeholder for grammar-guide articles (Task 13) and for nothing open. */
+              <div className="tmp-detail">
+                <p lang="ja">{detailKey ?? 'Nothing open'}</p>
+                <p>
+                  {detail.error ?? (detail.loading ? 'Loading…' : detailLoaded ? 'Detail loaded' : 'No detail data')}
+                </p>
+              </div>
+            )}
           </main>
         </div>
       </div>
