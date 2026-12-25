@@ -8,3 +8,4 @@ release/
 build-icon.iconset/
 .playwright-mcp/
 .superpowers/
+tools/grammar/out/

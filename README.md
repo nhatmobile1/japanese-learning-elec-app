@@ -2,7 +2,7 @@
 
 One desktop app for 2+ years of italki lesson notes, Genki/Quartet vocabulary
 (indexed read-only from the Obsidian vault), and the full grammar reference
-(Tofugu + custom points from the sibling japanese-grammar-app repo).
+(129 Tofugu points + 44 points from my own lessons, kept in `grammar-data/`).
 
 ## Run
 
@@ -29,9 +29,46 @@ Packaged app: `~/Library/Application Support/japanese-learning-app/config.json`
 
 Dev: env vars win over the file — `VAULT_PATH`, `GRAMMAR_DATA_PATH`,
 `DB_PATH`, `PORT`, `HOST` (set `HOST=0.0.0.0` for the Tailscale phone flow).
-Grammar data reads live from `~/Documents/projects/japanese-grammar-app/data`
-when present, else the bundled `grammar-data/` fallback
-(refresh with `node scripts/copy-grammar-data.mjs`).
+Grammar data is read from `grammar-data/` in this repo (the packaged app
+carries its own copy). Set `GRAMMAR_DATA_PATH` or `grammarDataPath` only to
+point at a different folder; if that folder is missing, the app's own copy is
+used.
+
+## Grammar data
+
+`grammar-data/` is the source of truth for the Grammar guide; it was moved here
+from the older japanese-grammar-app repo, which is no longer read.
+
+    grammar-data/
+      tofugu_grammar_complete.json   index of the 129 Tofugu points (scraper-owned)
+      custom_grammar.json            index of the 44 lesson points (generated — do not hand-edit)
+      grammar_content/               one JSON file per grammar point (173 files)
+    tools/grammar/                   maintenance scripts, with their own package.json
+
+To add or edit a lesson point (ids 1001 and up, `source: "lessons"`):
+
+1. Create or edit `grammar-data/grammar_content/<slug>.json` (copy the shape of
+   `te-shimau.json`; furigana uses full-width parentheses: `食（た）べる`).
+2. `cd tools/grammar && npm run validate-grammar` — must print
+   `OK: 44 custom grammar files valid` (the count grows as you add points).
+3. `npm run build-custom-index` — regenerates `grammar-data/custom_grammar.json`.
+4. Restart the app (or `npm run dev`); grammar is indexed at start.
+
+The other two scripts are rarely needed and rewrite many files, so read the
+diff (`git diff grammar-data/`) after either:
+
+- `npm run fetch-grammar` re-scrapes the Tofugu points. It overwrites the
+  Tofugu index's content files and never touches the lesson points.
+- `npm run generate-furigana` needs `npm install` in `tools/grammar` first
+  (kuroshiro + kuromoji). **Do not re-run it casually:** it has an idempotency
+  bug that duplicates malformed annotations (for example `聞（聞）`) in files
+  it has already processed. Revert unwanted churn.
+
+Both write their side files (a combined copy, a furigana report) to
+`tools/grammar/out/`, which is git-ignored and not shipped with the app.
+
+The 129 scraped explanations belong to **Tofugu** — personal study use only;
+the original pages are the current version. The 44 lesson points are my own notes.
 
 ## The window
 

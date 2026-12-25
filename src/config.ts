@@ -48,10 +48,13 @@ export function loadConfig(
     // Localhost-only by default: the vault is personal. Set HOST=0.0.0.0 (or a
     // Tailscale IP) deliberately to reach the app from other devices.
     host: env.HOST ?? file.host ?? '127.0.0.1',
+    // The grammar data lives in this repo (grammar-data/). A configured path wins; otherwise the
+    // copy the shell names (bundled with the app), or the repo's own folder when run from source.
     grammarDataPath:
       env.GRAMMAR_DATA_PATH ??
       file.grammarDataPath ??
-      '/Users/nhattran/Documents/projects/japanese-grammar-app/data',
+      env.GRAMMAR_FALLBACK_PATH ??
+      './grammar-data',
     grammarFallbackPath: env.GRAMMAR_FALLBACK_PATH ?? null,
     webDistPath: env.WEB_DIST ?? './web/dist',
   };

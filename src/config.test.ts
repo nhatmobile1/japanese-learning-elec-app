@@ -11,10 +11,28 @@ describe('loadConfig', () => {
     expect(c.host).toBe('127.0.0.1');
     expect(c.dbPath).toBe('data/vocab.db');
     expect(c.webDistPath).toBe('./web/dist');
-    expect(c.grammarDataPath).toBe(
-      '/Users/nhattran/Documents/projects/japanese-grammar-app/data',
-    );
+    // The grammar data lives in this repo; no path outside it is ever a default.
+    expect(c.grammarDataPath).toBe('./grammar-data');
     expect(c.grammarFallbackPath).toBeNull();
+  });
+
+  test('the bundled grammar copy is the default when the shell names it', () => {
+    const c = loadConfig({ GRAMMAR_FALLBACK_PATH: '/app/Resources/grammar-data' });
+    expect(c.grammarDataPath).toBe('/app/Resources/grammar-data');
+    expect(c.grammarFallbackPath).toBe('/app/Resources/grammar-data');
+  });
+
+  test('a configured grammar path wins: env beats file, file beats the bundled copy', () => {
+    const bundled = { GRAMMAR_FALLBACK_PATH: '/app/Resources/grammar-data' };
+    expect(loadConfig(bundled, { grammarDataPath: '/from/file' }).grammarDataPath).toBe('/from/file');
+    expect(
+      loadConfig({ ...bundled, GRAMMAR_DATA_PATH: '/from/env' }, { grammarDataPath: '/from/file' })
+        .grammarDataPath,
+    ).toBe('/from/env');
+    // The bundled copy stays available as the fallback when the configured path is missing.
+    expect(loadConfig(bundled, { grammarDataPath: '/from/file' }).grammarFallbackPath).toBe(
+      '/app/Resources/grammar-data',
+    );
   });
 
   test('file config beats defaults, env beats file', () => {

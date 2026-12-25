@@ -1,0 +1,17 @@
+{
+  "name": "grammar-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Maintenance scripts for grammar-data/ (scraper, furigana, validator, index builder). Not part of the app build.",
+  "type": "commonjs",
+  "scripts": {
+    "validate-grammar": "node validate_custom_grammar.js",
+    "build-custom-index": "node build_custom_index.js",
+    "fetch-grammar": "node fetch_grammar.js",
+    "generate-furigana": "node generate_furigana.js"
+  },
+  "devDependencies": {
+    "kuroshiro": "^1.2.0",
+    "kuroshiro-analyzer-kuromoji": "^1.1.0"
+  }
+}
