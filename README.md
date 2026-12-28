@@ -75,8 +75,9 @@ the original pages are the current version. The 44 lesson points are my own note
 Each `.md` file directly in the vault's `grammar/` folder (not one starting
 with `_` or `.`) is also a page in the Grammar guide, listed first and tagged
 **Your notes**. The JLPT, Lessons and category filters leave these pages out.
-The app only reads the files. After an edit, open the page again; to see a new
-or renamed note in the list, re-enter the Grammar guide.
+The app only reads the files. To see an edit to the page that is open, open
+another item and then the page again; to see a new or renamed note in the list,
+re-enter the Grammar guide.
 
 - **Title:** the first `# ` heading, else the file name.
 - **Description:** `description:` in the frontmatter, else an all-italic line
@@ -93,9 +94,10 @@ Search in **All** also finds single rows and columns of their tables: up to
 three **Charts** hits above Words, each opening the page at that spot. A chart
 hit opens by itself only when there are no other results.
 
-Any table with a header row and a `|---|` line under it is searchable, as long
-as it is not inside a quote or callout. Leave the first header cell empty to
-make a grid, where the first column labels the rows:
+A table is searchable if it has a header row with a `|---|` line under it, every
+line starts and ends with `|`, and it is not inside a quote or callout. Without
+the outer `|`s it shows as plain text. Leave the first header cell empty to make
+a grid, where the first column labels the rows and is not searched:
 
     |   | 本（ほん）      |
     |---|-----------------|
@@ -108,11 +110,12 @@ A cell is matched mainly on its text before the first `<br>`, and `・`, `／` o
 
 A three-pane Mac window: sidebar | list | detail, with a toolbar on top.
 The sidebar picks a section — All · Vocabulary · Grammar notes · Sentences,
-one entry per textbook (Genki, Quartet I), and the Grammar guide (Tofugu +
-custom points, filtered by JLPT level or Lessons, plus your vault notes). The search box searches
-inside the current section and finds kanji, kana and English. The
-toolbar has hide/show sidebar, Back/Forward, and Look up on Jisho / Open in
-Obsidian for the open word. Every toolbar item is also in the menu bar.
+one entry per textbook (Genki, Quartet I), and the Grammar guide (your vault
+notes, Tofugu and custom points; the last two can be filtered by JLPT level or
+Lessons). The search box searches inside the current section and finds kanji,
+kana and English. The toolbar has hide/show sidebar, Back/Forward, and Look up
+on Jisho / Open in Obsidian for the open word. Every toolbar item is also in
+the menu bar.
 
 | Key | Action |
 |---|---|
