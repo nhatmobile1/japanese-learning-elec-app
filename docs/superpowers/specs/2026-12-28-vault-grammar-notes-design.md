@@ -113,9 +113,11 @@ Inline text is passed through unchanged (`**bold**`, `*italic*`, `` `code` ``,
 `<br>`, `漢字（かな）`), except that an inline wikilink becomes its label text.
 Rendering inline markup is the UI's job (§8.2).
 
-`description` is the frontmatter `description:` value if present, else the first
-paragraph that sits between the title and the first heading with its italic
-markers removed, else an empty string.
+`description` is the frontmatter `description:` value if present. Otherwise, if
+the first paragraph between the title and the first heading is wholly italic (a
+subtitle line such as `*Core verb forms…*`), it is the description with the
+italic markers removed, and that paragraph is left out of the blocks so it is
+not shown twice. Otherwise the description is an empty string.
 
 The parser never throws. Anything it does not recognise becomes a `paragraph`.
 

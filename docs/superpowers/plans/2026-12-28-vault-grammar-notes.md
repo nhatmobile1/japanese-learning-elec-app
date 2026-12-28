@@ -55,6 +55,10 @@ const p = (s: string) => parseNote(s, 'sample.md');
 expect(p('---\ntags: [a]\ndescription: One line\n---\n# 題 — Title\n').title).toBe('題 — Title');
 expect(p('---\ndescription: One line\n---\n# T\n').description).toBe('One line');
 expect(p('# T\n\n*Core forms*\n\n## A\ntext').description).toBe('Core forms');
+expect(p('# T\n\n*Core forms*\n\n## A\ntext').blocks[0]).toEqual({ type: 'heading', level: 2, text: 'A' }); // the subtitle is not repeated as a block
+expect(p('# T\n\nplain intro\n\n## A\nx').description).toBe('');
+expect(p('---\ndescription: One line\n---\n# T\n\n*Sub*\n').blocks).toEqual([{ type: 'paragraph', text: '*Sub*' }]); // frontmatter wins; the italic line stays
+expect(p('> [!tip]+ Folded\n> x').blocks).toEqual([{ type: 'callout', title: 'Folded', text: 'x' }]);
 expect(p('no heading here').title).toBe('sample');
 expect(p('# T\n## A\n### B\nx').blocks.slice(0, 2)).toEqual([
   { type: 'heading', level: 2, text: 'A' }, { type: 'heading', level: 3, text: 'B' }]);
