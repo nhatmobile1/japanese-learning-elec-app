@@ -59,7 +59,7 @@ interface EnMatcher {
   prefix: RegExp; // starts a word
 }
 const NON_WORD = '[^\\p{L}\\p{N}-]';
-function enMatcher(qEn: string): EnMatcher {
+export function enMatcher(qEn: string): EnMatcher {
   const q = escapeRe(qEn);
   return {
     q: qEn,
@@ -168,7 +168,12 @@ interface GrammarPointRow {
   source: string; title_f: string; desc_f: string;
 }
 
-function scoreGrammarPoint(r: GrammarPointRow, qJa: string, en: EnMatcher): number {
+/** The page tiers, shared with vault notes (src/notes/store.ts). */
+export function scoreGrammarPoint(
+  r: Pick<GrammarPointRow, 'slug' | 'title_f' | 'desc_f'>,
+  qJa: string,
+  en: EnMatcher,
+): number {
   if (r.title_f === qJa) return 1000;
   if (r.title_f.startsWith(qJa) || r.title_f.startsWith('〜' + qJa)) return 600;
   if (r.slug === en.q) return 600;
