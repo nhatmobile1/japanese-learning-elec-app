@@ -238,6 +238,11 @@ export function textbookWords(db: DatabaseSync, name: string): Map<string, numbe
   return words;
 }
 
+/** Result order: best score, then the word seen in more lessons, then the shorter term. */
+export function compareResults(a: SearchResultWord, b: SearchResultWord): number {
+  return b.score - a.score || b.lessonCount - a.lessonCount || a.term.length - b.term.length;
+}
+
 export function search(
   db: DatabaseSync,
   q: string,
@@ -306,10 +311,5 @@ export function search(
     textbook === null && (kind === 'all' || kind === 'grammar')
       ? searchGrammarPoints(db, qJa, en) : [];
 
-  return [...wordResults, ...grammarResults]
-    .sort(
-      (a, b) =>
-        b.score - a.score || b.lessonCount - a.lessonCount || a.term.length - b.term.length,
-    )
-    .slice(0, 50);
+  return [...wordResults, ...grammarResults].sort(compareResults).slice(0, 50);
 }

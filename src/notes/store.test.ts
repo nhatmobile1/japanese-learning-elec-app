@@ -120,8 +120,23 @@ describe('NoteStore contents', () => {
     write('grammar/counters.md', '# New title\n');
     store.update(vault, 'grammar/counters.md');
     expect(store.get('note-counters')!.title).toBe('New title');
-    store.remove('Grammar/Pairs.md');
+    store.remove('grammar/pairs.md');
     expect(store.get('note-pairs')).toBeNull();
+  });
+
+  // A case-only rename can reach the store as "add" followed by "unlink".
+  it.each([
+    ['counters.md', 'Counters.md'],
+    ['Counters.md', 'counters.md'],
+  ])('keeps the page when %s is renamed to %s and the add comes first', (from, to) => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fs.renameSync(path.join(vault, 'grammar/counters.md'), path.join(vault, 'grammar', from));
+    const store = loaded();
+    fs.renameSync(path.join(vault, 'grammar', from), path.join(vault, 'grammar', to));
+    store.update(vault, `grammar/${to}`);
+    store.remove(`grammar/${from}`);
+    expect(store.get('note-counters')?.file).toBe(`grammar/${to}`);
+    expect(warn).not.toHaveBeenCalled();
   });
 
   it('warns once and adds nothing for a file it cannot read', () => {

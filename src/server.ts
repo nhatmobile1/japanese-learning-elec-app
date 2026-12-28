@@ -8,6 +8,7 @@ import { indexGrammarPoints } from './grammar/indexGrammar.js';
 import { loadGrammarPoints, resolveGrammarDataPath } from './grammar/load.js';
 import { indexVault, rebuildWords } from './indexer.js';
 import { listenWithRetry } from './listen.js';
+import { NoteStore } from './notes/store.js';
 import { startWatcher } from './watcher.js';
 
 // Under Electron's utilityProcess this exists; under plain node it doesn't.
@@ -18,12 +19,14 @@ async function main(): Promise<void> {
   fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
   const db = openDb(config.dbPath);
 
+  const notes = new NoteStore();
   const vaultExists = fs.existsSync(config.vaultPath);
   if (!vaultExists) {
     const existing = (db.prepare('SELECT COUNT(*) AS n FROM entries').get() as { n: number }).n;
     if (existing > 0) {
       console.warn(`[server] vault not found at ${config.vaultPath} — serving stale index (${existing} entries)`);
       rebuildWords(db);
+      notes.load(config.vaultPath);
     } else {
       console.error(`[server] vault not found at ${config.vaultPath} and no existing index. Set VAULT_PATH.`);
       process.exit(1);
@@ -32,7 +35,8 @@ async function main(): Promise<void> {
     const t0 = Date.now();
     const { files, entries } = indexVault(db, config.vaultPath);
     console.log(`[server] indexed ${entries} entries from ${files} files in ${Date.now() - t0}ms`);
-    startWatcher(db, config.vaultPath);
+    notes.load(config.vaultPath);
+    startWatcher(db, config.vaultPath, notes);
   }
 
   const grammarPath = resolveGrammarDataPath(config.grammarDataPath, config.grammarFallbackPath);
@@ -43,7 +47,7 @@ async function main(): Promise<void> {
     console.warn(`[server] grammar data not found at ${config.grammarDataPath} (no fallback) — grammar section will be empty`);
   }
 
-  const app = createApp(db, { grammarDataPath: grammarPath, vaultPath: config.vaultPath });
+  const app = createApp(db, { grammarDataPath: grammarPath, vaultPath: config.vaultPath, notes });
   app.get('/api/*', (c) => c.json({ error: 'not found' }, 404));
   // @hono/node-server's serveStatic treats root/path as cwd-relative; the shell
   // passes an absolute WEB_DIST, so convert (path.relative handles both cases).

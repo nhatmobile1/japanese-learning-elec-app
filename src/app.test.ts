@@ -9,6 +9,7 @@ import { indexVault } from './indexer.js';
 import { makeFixtureVault, makeGrammarFixture } from '../tests/fixture.js';
 import { loadGrammarPoints } from './grammar/load.js';
 import { indexGrammarPoints } from './grammar/indexGrammar.js';
+import { NoteStore } from './notes/store.js';
 
 let vault: string;
 let grammarDir: string;
@@ -321,5 +322,90 @@ describe('GET /api/search — textbook', () => {
   test('limits hits to the textbook', async () => {
     expect(await terms('q=flow&textbook=' + encodeURIComponent('Quartet I'))).toContain('流れる');
     expect(await terms('q=flow&textbook=Genki')).toEqual([]);
+  });
+});
+
+describe('vault grammar notes', () => {
+  let store: NoteStore;
+  let withNotes: ReturnType<typeof createApp>;
+
+  beforeAll(() => {
+    store = new NoteStore();
+    store.load(vault);
+    withNotes = createApp(db, { grammarDataPath: grammarDir, vaultPath: vault, notes: store });
+  });
+
+  const get = async (url: string) => (await withNotes.request(url)).json() as Promise<any>;
+  const hits = async (q: string, extra = '') =>
+    (await get('/api/search?q=' + encodeURIComponent(q) + extra)).results as { kind: string; slug?: string }[];
+
+  test('the list puts notes first, by title', async () => {
+    const list = await get('/api/grammar-points');
+    expect(list.results.slice(0, 2)).toMatchObject([
+      { slug: 'note-causative', source: 'notes', jlptLevel: null },
+      { slug: 'note-counters', source: 'notes', jlptLevel: null },
+    ]);
+    expect(list.total).toBe(6); // 4 fixture points + 2 notes
+    expect(list.results).toHaveLength(6);
+  });
+
+  test('a level or category filter leaves notes out', async () => {
+    for (const filter of ['level=N5', 'category=' + encodeURIComponent('Verb Form')]) {
+      const list = await get('/api/grammar-points?' + filter);
+      expect(list.results.length).toBeGreaterThan(0);
+      expect(list.results.some((r: { source: string }) => r.source === 'notes')).toBe(false);
+    }
+  });
+
+  test('a note page serves its blocks and file', async () => {
+    const page = await get('/api/grammar-points/note-counters');
+    expect(page.point).toEqual({
+      slug: 'note-counters',
+      title: '助数詞 — Counters',
+      description: 'Counting things',
+      categories: [],
+      source: 'notes',
+      jlptLevel: null,
+      file: 'grammar/counters.md',
+    });
+    expect(page.content.content.some((b: { type: string; header?: boolean }) => b.type === 'table' && b.header)).toBe(true);
+    expect(page.lessonNotes).toEqual([]);
+  });
+
+  test('a note slug the store does not hold is 404', async () => {
+    expect((await withNotes.request('/api/grammar-points/note-gone')).status).toBe(404);
+    const other = new NoteStore();
+    other.load(vault);
+    const removed = createApp(db, { notes: other });
+    expect((await removed.request('/api/grammar-points/note-counters')).status).toBe(200);
+    other.remove('grammar/counters.md');
+    expect((await removed.request('/api/grammar-points/note-counters')).status).toBe(404);
+  });
+
+  test('chart rows come last, only in the all scope with no textbook', async () => {
+    expect((await hits('ひき')).at(-1)).toMatchObject({ kind: 'chart-row', slug: 'note-counters' });
+    for (const extra of ['&kind=vocab', '&kind=sentence', '&kind=grammar', '&textbook=Genki']) {
+      expect((await hits('ひき', extra)).some((r) => r.kind === 'chart-row')).toBe(false);
+    }
+  });
+
+  test('note pages are search hits in the all and grammar scopes only', async () => {
+    const found = async (extra: string) => (await hits('counters', extra)).some((r) => r.slug === 'note-counters');
+    expect(await found('')).toBe(true);
+    expect(await found('&kind=grammar')).toBe(true);
+    for (const extra of ['&kind=vocab', '&kind=sentence', '&textbook=Genki']) {
+      expect(await found(extra)).toBe(false);
+    }
+  });
+
+  test('without a note store, notes are nowhere', async () => {
+    for (const notes of [undefined, null]) {
+      const plain = createApp(db, { grammarDataPath: grammarDir, notes });
+      const list = (await (await plain.request('/api/grammar-points')).json()) as { total: number };
+      expect(list.total).toBe(4);
+      expect((await plain.request('/api/grammar-points/note-counters')).status).toBe(404);
+      const s = (await (await plain.request('/api/search?q=' + encodeURIComponent('ひき'))).json()) as { results: unknown[] };
+      expect(s.results).toEqual([]);
+    }
   });
 });

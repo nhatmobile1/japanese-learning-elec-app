@@ -2,10 +2,11 @@ import path from 'node:path';
 import chokidar, { type FSWatcher } from 'chokidar';
 import type { DatabaseSync } from 'node:sqlite';
 import { reindexFile, removeFile } from './indexer.js';
+import type { NoteStore } from './notes/store.js';
 
 const DEBOUNCE_MS = 400;
 
-export function startWatcher(db: DatabaseSync, vaultPath: string): FSWatcher {
+export function startWatcher(db: DatabaseSync, vaultPath: string, notes?: NoteStore): FSWatcher {
   const timers = new Map<string, NodeJS.Timeout>();
 
   const schedule = (absPath: string, gone: boolean) => {
@@ -18,8 +19,13 @@ export function startWatcher(db: DatabaseSync, vaultPath: string): FSWatcher {
       setTimeout(() => {
         timers.delete(rel);
         try {
-          if (gone) removeFile(db, rel);
-          else reindexFile(db, vaultPath, rel);
+          if (gone) {
+            removeFile(db, rel);
+            notes?.remove(rel);
+          } else {
+            reindexFile(db, vaultPath, rel);
+            notes?.update(vaultPath, rel);
+          }
           console.log(`[watcher] reindexed ${rel}`);
         } catch (err) {
           console.error(`[watcher] failed on ${rel}:`, err);

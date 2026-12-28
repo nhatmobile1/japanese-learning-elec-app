@@ -67,6 +67,25 @@ tags: [grammar]
 > -   〜させる - to make someone do
 `;
 
+const COUNTERS = `# 助数詞 — Counters
+
+*Counting things*
+
+## Overview
+
+| Counter | Counts |
+|---|---|
+| 匹（ひき） | small animals |
+| 本（ほん） | long things |
+
+## Readings
+
+|  | 匹（ひき） | 本（ほん） |
+|---|---|---|
+| 1 | いっぴき | いっぽん |
+| 3 | さんびき | さんぼん |
+`;
+
 export function makeFixtureVault(dir: string): void {
   const write = (rel: string, content: string) => {
     const p = path.join(dir, rel);
@@ -77,7 +96,8 @@ export function makeFixtureVault(dir: string): void {
   write('Vocabulary/Quartet-1/Quartet-L05.md', QUARTET);
   write('Vocabulary/Genki/Genki-L08.md', GENKI);
   write('Vocabulary/Genki/Genki.md', GENKI_INDEX);
-  write('Grammar/Causative.md', GRAMMAR);
+  write('grammar/Causative.md', GRAMMAR);
+  write('grammar/counters.md', COUNTERS);
   write('_meta-notes.md', '# should be skipped');
 }
 

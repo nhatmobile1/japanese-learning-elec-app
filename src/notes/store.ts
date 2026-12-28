@@ -67,7 +67,8 @@ export class NoteStore {
     const fileName = path.posix.basename(file);
     const slug = noteSlug(fileName);
     const held = this.pages.get(slug);
-    if (held && held.file !== file) {
+    // A path differing only in letter case is the same file, renamed.
+    if (held && held.file.toLowerCase() !== file.toLowerCase()) {
       // The file that sorts first keeps the slug, whatever order they arrive in.
       const first = path.posix.basename(held.file) < fileName;
       const [winner, loser] = first ? [held.file, file] : [file, held.file];
@@ -80,9 +81,10 @@ export class NoteStore {
   }
 
   remove(relPath: string): void {
-    const target = relPath.split(path.sep).join('/').toLowerCase();
+    // Exact match: after a case-only rename, the old path must not drop the new page.
+    const target = relPath.split(path.sep).join('/');
     for (const page of this.pages.values()) {
-      if (page.file.toLowerCase() === target) this.pages.delete(page.slug);
+      if (page.file === target) this.pages.delete(page.slug);
     }
   }
 

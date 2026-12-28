@@ -4,10 +4,13 @@ import { search, textbookWords } from './search.js';
 import { loadGrammarContent, SLUG_RE } from './grammar/load.js';
 import { titleMatchesTerm } from './grammar/match.js';
 import { textbookOf } from './lib/textbook.js';
+import { mergeNoteHits } from './notes/merge.js';
+import type { NoteStore } from './notes/store.js';
 
 export interface AppOptions {
   grammarDataPath?: string | null;
   vaultPath?: string | null;
+  notes?: NoteStore | null;
 }
 
 const ENTRY_COLUMNS =
@@ -100,7 +103,12 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
     const kind = c.req.query('kind') || 'all';
     if (!q) return c.json({ query: q, results: [] });
     const textbook = c.req.query('textbook') || null;
-    return c.json({ query: q, results: search(db, q, kind, new Date(), textbook) });
+    let results = search(db, q, kind, new Date(), textbook);
+    if (opts.notes && textbook === null && (kind === 'all' || kind === 'grammar')) {
+      const rows = kind === 'all' ? opts.notes.searchRows(q) : [];
+      results = mergeNoteHits(results, opts.notes.searchPages(q), rows);
+    }
+    return c.json({ query: q, results });
   });
 
   app.get('/api/word/:normTerm', (c) => {
@@ -269,12 +277,21 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
         (JLPT_ORDER[a.jlpt_level ?? ''] ?? 9) - (JLPT_ORDER[b.jlpt_level ?? ''] ?? 9) ||
         a.title.localeCompare(b.title, 'ja'),
     );
-    return c.json({ total: rows.length, results: rows.map(grammarRowToResult) });
+    // Notes have no level or category, and lead the unfiltered list.
+    const notes = level || category ? [] : (opts.notes?.list() ?? []);
+    const results = [...notes, ...rows.map(grammarRowToResult)];
+    return c.json({ total: results.length, results });
   });
 
   app.get('/api/grammar-points/:slug', (c) => {
     const slug = c.req.param('slug');
     if (!SLUG_RE.test(slug)) return c.json({ error: 'bad slug' }, 400);
+    const note = opts.notes?.get(slug);
+    if (note) {
+      const { title, description, file, blocks } = note;
+      const point = { slug, title, description, categories: [], source: 'notes', jlptLevel: null, file };
+      return c.json({ point, content: { content: blocks }, lessonNotes: [] });
+    }
     const row = db
       .prepare('SELECT slug, title, description, categories, source, jlpt_level FROM grammar_points WHERE slug = ?')
       .get(slug) as GrammarRow | undefined;
