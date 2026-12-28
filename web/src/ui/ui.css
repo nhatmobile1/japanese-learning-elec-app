@@ -1166,6 +1166,30 @@ h4.ga-h.sub {
   white-space: nowrap;
 }
 
+/*
+ * A grid's row labels and corner cell stay in place while the rest scrolls sideways. Collapsed borders would
+ * scroll away from under them, so each cell draws its right and bottom line and the outer cells close the box.
+ */
+.ga-table.grid {
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ga-table.grid :is(td, th) {
+  border-width: 0 1px 1px 0;
+}
+
+.ga-table.grid thead th {
+  border-top-width: 1px;
+}
+
+.ga-table.grid th:first-child {
+  position: sticky;
+  left: 0;
+  min-width: 0;
+  border-left-width: 1px;
+}
+
 .ga-table strong {
   font-weight: 700;
   color: var(--accent);

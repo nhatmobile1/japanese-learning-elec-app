@@ -182,7 +182,10 @@ export function NoteBlocks({ blocks, anchor }: { blocks: GrammarContentBlock[]; 
   useEffect(() => {
     if (!anchor) return;
     const row = document.getElementById(rowId(anchor.table, anchor.row));
-    const target = anchor.col === null ? row : row?.querySelector(`[data-col="${anchor.col}"]`);
+    const target = anchor.col === null ? row : row?.querySelector<HTMLElement>(`[data-col="${anchor.col}"]`);
+    // A grid's row labels stay at the left edge (ui.css), where a wide target would stop underneath them.
+    const label = row?.querySelector<HTMLElement>('.ga-table.grid th:first-child');
+    if (target && label) target.style.scrollMarginLeft = `${label.offsetWidth}px`;
     target?.scrollIntoView({ block: 'center' });
   }, [anchor, blocks]);
 
