@@ -70,12 +70,46 @@ Both write their side files (a combined copy, a furigana report) to
 The 129 scraped explanations belong to **Tofugu** — personal study use only;
 the original pages are the current version. The 44 lesson points are my own notes.
 
+## Grammar notes from the vault
+
+Each `.md` file directly in the vault's `grammar/` folder (not one starting
+with `_` or `.`) is also a page in the Grammar guide, listed first and tagged
+**Your notes**. The JLPT, Lessons and category filters leave these pages out.
+The app only reads the files. After an edit, open the page again; to see a new
+or renamed note in the list, re-enter the Grammar guide.
+
+- **Title:** the first `# ` heading, else the file name.
+- **Description:** `description:` in the frontmatter, else an all-italic line
+  directly under the title.
+- **Address:** `note-` plus the file name in lower case, or a short hash of the
+  name if it has anything but `a-z`, `0-9` and `-`.
+- **Markdown:** `##` and `###` headings, paragraphs, quotes and callouts, flat
+  lists, fenced blocks and tables. Inside text: `**bold**`, `*italic*`,
+  `` `code` ``, `<br>` and furigana as `漢字（かな）`; anything else shows as
+  plain text.
+
+The Grammar guide's search finds these pages by title and description only.
+Search in **All** also finds single rows and columns of their tables: up to
+three **Charts** hits above Words, each opening the page at that spot. A chart
+hit opens by itself only when there are no other results.
+
+Any table with a header row and a `|---|` line under it is searchable, as long
+as it is not inside a quote or callout. Leave the first header cell empty to
+make a grid, where the first column labels the rows:
+
+    |   | 本（ほん）      |
+    |---|-----------------|
+    | 1 | 一本（いっぽん） |
+
+A cell is matched mainly on its text before the first `<br>`, and `・`, `／` or
+` / ` there separates alternatives.
+
 ## The window
 
 A three-pane Mac window: sidebar | list | detail, with a toolbar on top.
 The sidebar picks a section — All · Vocabulary · Grammar notes · Sentences,
 one entry per textbook (Genki, Quartet I), and the Grammar guide (Tofugu +
-custom points, filtered by JLPT level or Lessons). The search box searches
+custom points, filtered by JLPT level or Lessons, plus your vault notes). The search box searches
 inside the current section and finds kanji, kana and English. The
 toolbar has hide/show sidebar, Back/Forward, and Look up on Jisho / Open in
 Obsidian for the open word. Every toolbar item is also in the menu bar.

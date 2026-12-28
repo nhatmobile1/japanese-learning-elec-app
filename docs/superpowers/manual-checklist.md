@@ -103,6 +103,43 @@ keyboard; each says how it was checked. Nothing else has been done by hand yet.
 - [ ] Open a point. The article reads cleanly: headings, formulas, examples
       with furigana.
 
+## Grammar notes from the vault
+
+- [ ] Open the Grammar guide with All selected. Your vault's grammar notes are
+      listed first, each tagged Your notes with no JLPT tag; choosing a level
+      or Lessons hides them.
+- [ ] With Appearance Light, open the pages for `counters.md`,
+      `transitive-intransitive-verbs.md` and `grammar-quick-reference.md`.
+      Each shows its title, file path and content as written: headings,
+      callouts, lists, examples and tables, with no stray Markdown marks.
+- [ ] Set Appearance to Dark and read the same three pages. All text, including
+      callouts, table headers and bold cells, reads comfortably.
+- [ ] Open a page with a wide grid (empty top-left header cell) in a narrow
+      window. The table scrolls sideways inside its own box, the pane does not,
+      and no cell wraps.
+- [ ] Scroll that grid sideways and look at the row labels in the first column.
+      Write down here whether they stay in view or scroll out of sight.
+- [ ] In All, search for a table's column header and click the Chart hit. The
+      page opens scrolled to that column's header, with the whole column
+      tinted.
+- [ ] Search for one cell of a grid and click the Chart hit. The page opens at
+      it, and only that cell is tinted.
+- [ ] Search for a cell of a table that is not a grid and click the Chart hit.
+      The page opens at it, and the whole row is tinted.
+- [ ] Search for a word from your lessons that a table also holds. The word
+      opens by itself; the Chart hit is listed above Words and opens only when
+      you choose it.
+- [ ] Edit a note in Obsidian, wait a second, switch to another section and
+      back to the Grammar guide, and open that page. It shows the edit, without
+      a restart.
+- [ ] Add a scratch note in `grammar/` with a table holding a word from your
+      lessons that no other table has. Search that word in All, leave the Chart
+      hit unclicked, delete the scratch note, wait a second, then click the
+      hit. The detail pane shows only a "Couldn't load" message; the list,
+      search and other pages still work.
+- [ ] Run `npm run app:build` and open the new app. The note pages are in the
+      Grammar guide, and a Chart hit from All opens at its spot.
+
 ## Settings
 
 Contrast for all ten theme and appearance combinations is enforced by the
