@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { parseInline, type InlineNode } from './inline';
+import { parseInline, splitJapanese, type InlineNode } from './inline';
 
 const t = (text: string): InlineNode => ({ type: 'text', text });
 const b = (...children: InlineNode[]): InlineNode => ({ type: 'bold', children });
@@ -90,5 +90,24 @@ describe('parseInline', () => {
         expect(strip(joined(parseInline(s)))).toBe(strip(s));
       }
     }
+  });
+});
+
+describe('splitJapanese', () => {
+  const ja = (text: string) => splitJapanese(text).filter((r) => r.ja).map((r) => r.text);
+  test('separates Japanese runs from the rest and loses nothing', () => {
+    expect(splitJapanese('use つ for 三つ, up to 10')).toEqual([
+      { text: 'use ', ja: false }, { text: 'つ', ja: true }, { text: ' for ', ja: false },
+      { text: '三つ', ja: true }, { text: ', up to 10', ja: false },
+    ]);
+  });
+  test('Japanese punctuation, full-width digits and long vowels stay inside the run', () => {
+    expect(ja('A 「３つ、ください。」 B')).toEqual(['「３つ、ください。」']);
+    expect(ja('コーヒー・お茶 and 時々')).toEqual(['コーヒー・お茶', '時々']);
+    expect(ja('～ている')).toEqual(['～ている']);
+  });
+  test('punctuation without kana or kanji is not Japanese', () => {
+    expect(splitJapanese('one ・ two（three）')).toEqual([{ text: 'one ・ two（three）', ja: false }]);
+    expect(splitJapanese('')).toEqual([]);
   });
 });

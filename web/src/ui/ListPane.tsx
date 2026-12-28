@@ -16,6 +16,7 @@ import { listRequest } from '../lib/request';
 import { openKey, type ListRow } from '../lib/viewModel';
 import { usePrefs } from './appearance';
 import { ChevronIcon, ClearIcon, SearchIcon } from './Icons';
+import { JapaneseRuns } from './Ruby';
 import type { Library } from './useLibrary';
 
 const SORT_LABELS: Record<Sort, string> = {
@@ -155,12 +156,20 @@ const Row = memo(function Row({ row, index, selected, guide, onPick }: RowProps)
           </span>
         )}
       </div>
-      <div className={guide ? 'gdesc' : 'gloss'}>{row.gloss}</div>
+      <div className={guide ? 'gdesc' : 'gloss'}>{row.noteTag !== null ? <JapaneseRuns text={row.gloss} /> : row.gloss}</div>
       <div className="meta">
         {row.tag !== null && <span className="tag">{row.tag}</span>}
         {row.level !== null && <span className={'tag ' + row.level.toLowerCase()}>{row.level}</span>}
         {row.lesson && <span className="tag lesson">Lesson</span>}
-        {row.meta !== null && <span>{row.meta}</span>}
+        {row.noteTag !== null && <span className="tag lesson">{row.noteTag}</span>}
+        {row.meta !== null &&
+          (row.noteTag !== null ? (
+            <span className="page">
+              <JapaneseRuns text={row.meta} />
+            </span>
+          ) : (
+            <span>{row.meta}</span>
+          ))}
       </div>
     </li>
   );

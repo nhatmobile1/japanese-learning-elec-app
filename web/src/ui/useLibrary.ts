@@ -5,6 +5,7 @@ import { appendPage } from '../lib/pages';
 import { canBack, canForward, current, initialNav, navReducer, type Location, type NavAction } from '../lib/nav';
 import { filterPoints, listRequest, type ListRequest } from '../lib/request';
 import {
+  defaultOpen,
   grammarRow,
   groupByChapter,
   groupByMonth,
@@ -150,7 +151,7 @@ export function useLibrary(): Library {
   const [nav, dispatch] = useReducer(navReducer, initialNav);
   const loc = current(nav);
 
-  // ---- Status and grammar points: fetched once on mount ----
+  // ---- Status: fetched once on mount ----
   const [status, setStatus] = useState<Status | null>(null);
   const [points, setPoints] = useState<GrammarPointSummary[] | null>(null);
   const [pointsError, setPointsError] = useState<string | null>(null);
@@ -165,16 +166,27 @@ export function useLibrary(): Library {
         /* the sidebar simply shows no counts */
       },
     );
-    grammarPointsApi(ctrl.signal).then(
-      (p) => {
-        if (!ctrl.signal.aborted) setPoints(p);
-      },
-      (err: unknown) => {
-        if (!ctrl.signal.aborted && !isAbort(err)) setPointsError(LOAD_ERROR);
-      },
-    );
     return () => ctrl.abort();
   }, []);
+
+  // ---- Grammar points: on mount (the sidebar shows their number) and each time the guide is entered, ----
+  // so a note added or renamed in the vault appears. The previous list stays until the new one arrives.
+  const inGuide = loc.section === 'guide';
+  const [latestPoints] = useState(createLatest);
+  const loadPoints = useCallback(() => {
+    latestPoints(grammarPointsApi()).then(
+      (p) => {
+        if (p === STALE) return;
+        setPoints(p);
+        setPointsError(null);
+      },
+      () => setPointsError(LOAD_ERROR),
+    );
+  }, [latestPoints]);
+  useEffect(loadPoints, [loadPoints]);
+  useEffect(() => {
+    if (inGuide) loadPoints();
+  }, [inGuide, loadPoints]);
 
   const categories = useMemo(
     () => (points ? [...new Set(points.flatMap((p) => p.categories))].sort((a, b) => a.localeCompare(b)) : []),
@@ -216,7 +228,7 @@ export function useLibrary(): Library {
         setData(next);
         // Only the request still current when its first page arrives may auto-open; the
         // reducer ignores it when an item is already open (e.g. after Back).
-        dispatch({ type: 'auto', open: flatten(buildGroups(req, next, null))[0]?.open ?? null });
+        dispatch({ type: 'auto', open: defaultOpen(buildGroups(req, next, null)) });
       } catch (err) {
         if (ctrl.signal.aborted || isAbort(err)) return;
         cancelMore();
@@ -232,10 +244,10 @@ export function useLibrary(): Library {
     };
   }, [req, reqKey, cancelMore]);
 
-  // Grammar guide: filtered locally; a new filter result auto-opens its first row.
+  // Grammar guide: filtered locally; a new filter result auto-opens its default row.
   useEffect(() => {
     if (req.type !== 'guide' || !points) return;
-    dispatch({ type: 'auto', open: flatten(buildGroups(req, null, points))[0]?.open ?? null });
+    dispatch({ type: 'auto', open: defaultOpen(buildGroups(req, null, points)) });
   }, [req, points]);
 
   const current_ = req.type === 'guide' ? null : data && data.key === reqKey ? data : null;
@@ -291,10 +303,11 @@ export function useLibrary(): Library {
 
   // ---- Detail ----
   const open = loc.open;
-  const detailKey = open ? openKey(open) : null;
   const target = detailTarget(open);
   const targetWord = target && 'word' in target ? target.word : null;
   const targetSlug = target && 'slug' in target ? target.slug : null;
+  // A grammar point is keyed by its slug alone: another chart hit on the same page only moves the anchor.
+  const detailKey = targetSlug !== null ? 'g:' + targetSlug : open ? openKey(open) : null;
   const [latest] = useState(createLatest);
   const [detailData, setDetailData] = useState<DetailData | null>(null);
 

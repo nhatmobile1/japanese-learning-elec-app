@@ -71,3 +71,20 @@ export function parseInline(text: string): InlineNode[] {
   }
   return mergeText(out);
 }
+
+// Kana and kanji make a run Japanese; the punctuation and full-width characters beside them belong to it.
+const JAPANESE_RUN_RE =
+  /[\u3000-\u303f゠・ー\uff00-\uff65]*[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}][\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}\u3000-\u303f゠・ー\uff00-\uff65]*/gu;
+
+/** Cuts mixed text into Japanese runs and the text between them, for marking the runs lang="ja". */
+export function splitJapanese(text: string): { text: string; ja: boolean }[] {
+  const out: { text: string; ja: boolean }[] = [];
+  let last = 0;
+  for (const m of text.matchAll(JAPANESE_RUN_RE)) {
+    if (m.index > last) out.push({ text: text.slice(last, m.index), ja: false });
+    out.push({ text: m[0], ja: true });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ text: text.slice(last), ja: false });
+  return out;
+}

@@ -165,6 +165,11 @@ describe('vault notes', () => {
     expect(row.open).toEqual({ type: 'grammar-point', slug: 'note-counters', anchor: { table: 0, row: 4, col: null } });
     expect(row).toMatchObject({ key: 'g:note-counters#0.4.x', noteTag: 'Chart', meta: '助数詞 — Counters', term: '匹', reading: 'ひき', gloss: 'small and medium animals', tag: null, level: null, lesson: false });
   });
+  test('a chart gloss is shown as it is: no marks or part-of-speech tokens are cut from it', () => {
+    expect(wordRow({ ...chart, gloss: 'n. ○ · adj. ◎' }).gloss).toBe('n. ○ · adj. ◎');
+    expect(wordRow({ ...chart, gloss: null }).gloss).toBe('');
+    expect(wordRow(word({ gloss: 'book n. ◎' })).gloss).toBe('book');
+  });
   test('openKey tells anchors apart, header row and whole row included', () => {
     expect(openKey({ type: 'grammar-point', slug: 's' })).toBe('g:s');
     expect(openKey({ type: 'grammar-point', slug: 's', anchor: { table: 1, row: null, col: 2 } })).toBe('g:s#1.h.2');

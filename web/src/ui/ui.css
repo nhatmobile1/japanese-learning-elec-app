@@ -619,6 +619,13 @@ h1.tb-title {
   white-space: nowrap;
 }
 
+/* The page a chart hit is on gives way to the term. */
+.row .meta .page {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .row .meta:empty {
   display: none;
 }
@@ -1073,6 +1080,46 @@ h1.ga-title [lang='ja'] {
   color: var(--ink);
 }
 
+/* ----- Note pages (NoteBlocks.tsx) ----- */
+
+h4.ga-h.sub {
+  margin-top: 22px;
+  font-size: 15px;
+}
+
+.ga-list {
+  margin: 10px 0;
+  padding-left: 22px;
+  font: 14px/1.75 var(--mixed);
+  color: var(--ink);
+}
+
+/* The tint is CALLOUT_TINT in lib/theme.ts, where the contrast test covers it. */
+.ga-callout {
+  margin: 14px 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, var(--content));
+  font: 14px/1.75 var(--mixed);
+  color: var(--ink);
+}
+
+.ga-callout > * {
+  margin: 0;
+}
+
+.ga-callout > * + * {
+  margin-top: 6px;
+}
+
+.ga-callout-title {
+  font-weight: 700;
+}
+
+.ga-body code {
+  font: 0.95em ui-monospace, Menlo, var(--ja);
+}
+
 .ga-formula-line,
 .ga-cell-line {
   display: block;
@@ -1097,6 +1144,50 @@ h1.ga-title [lang='ja'] {
   padding: 6px 12px;
   border: 1px solid var(--line);
   vertical-align: top;
+}
+
+/* Header cells exist only on note pages. */
+.ga-table th {
+  min-width: 6.5em;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  vertical-align: top;
+  font-weight: 600;
+  text-align: left;
+  background: var(--chrome);
+}
+
+.ga-table th[scope='row'] {
+  text-align: center;
+}
+
+.ga-table.grid td,
+.ga-table.grid th {
+  white-space: nowrap;
+}
+
+.ga-table strong {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+/* Where a chart hit landed. The tint is ANCHOR_TINT in lib/theme.ts. */
+.ga-table .hit {
+  background: color-mix(in srgb, var(--accent) 14%, var(--content));
+}
+
+/* Accent text misses 4.5:1 on these two backgrounds in some palettes, so bold keeps the ink colour there. */
+.ga-table :is(th, .hit) strong {
+  color: inherit;
+}
+
+/* So does the muted furigana colour, on the callout too. */
+.ga-table th rt {
+  color: var(--chrome-text);
+}
+
+:is(.ga-callout, .ga-table .hit) rt {
+  color: var(--ink2);
 }
 
 /* ===== Settings panel (Task 14) ===== */

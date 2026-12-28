@@ -118,6 +118,13 @@ export function deriveTokens(base: BaseTokens, theme: Theme): Tokens {
   };
 }
 
+/** A tint laid over the detail background: `percent` of `token` mixed into `content`. */
+export interface Tint { token: keyof Tokens; percent: number }
+/** Behind a note page's callouts (`.ga-callout` in ui.css). */
+export const CALLOUT_TINT: Tint = { token: 'accent', percent: 6 };
+/** Behind the cells a chart hit points at (`.ga-table .hit` in ui.css). */
+export const ANCHOR_TINT: Tint = { token: 'accent', percent: 14 };
+
 export function cssVars(t: Tokens): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(t)) out['--' + k.replace(/[A-Z]/g, (m) => '-' + m.toLowerCase())] = v;

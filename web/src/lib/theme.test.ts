@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-import { contrast, cssVars, deriveTokens, mix, PALETTE_IDS, PALETTES, type Tokens } from './theme';
+import { ANCHOR_TINT, CALLOUT_TINT, contrast, cssVars, deriveTokens, mix, PALETTE_IDS, PALETTES, type Tint, type Tokens } from './theme';
 
 // The old stylesheet is gone: this table is the record of the base palette values (a binding constraint).
 // Order: bg, content, ink, muted, line, accent, accent2.
@@ -45,8 +46,21 @@ const PAIRS: [keyof Tokens, keyof Tokens][] = [
 describe.each(PALETTE_IDS.flatMap((id) => (['light', 'dark'] as const).map((th) => [id, th] as const)))('%s %s', (id, th) => {
   const t = deriveTokens(PALETTES[id][th], th);
   test.each(PAIRS)('%s on %s ≥ 4.5', (fg, bg) => expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5));
+  // Note pages: bold in a tinted cell stays ink (`.hit strong` in ui.css), since accent misses 4.5:1 there in some
+  // sets; ink2 is the furigana and code colour on both tints.
+  const over = ({ token, percent }: Tint) => mix(t[token], t.content, percent / 100);
+  test.each([['callout', CALLOUT_TINT], ['anchor', ANCHOR_TINT]] as const)('ink and ink2 on the %s tint ≥ 4.5', (_, tint) => {
+    expect(contrast(t.ink, over(tint))).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(t.ink2, over(tint))).toBeGreaterThanOrEqual(4.5);
+  });
   test('sidebar icons (graphics, not text) reach 3:1', () => expect(contrast(t.accent, t.side)).toBeGreaterThanOrEqual(3));
   test.each(['content', 'bg', 'side', 'chrome'] as const)('focus ring on %s reaches 3:1', (bg) =>
     expect(contrast(t.focus, t[bg])).toBeGreaterThanOrEqual(3));
   test('base values pass through untouched', () => expect(t).toMatchObject(PALETTES[id][th]));
+});
+// ui.css cannot import the constants, so the two are held together here.
+test.each([['.ga-callout', CALLOUT_TINT], ['.ga-table .hit', ANCHOR_TINT]] as const)('%s uses its tint constant', (selector, { token, percent }) => {
+  const css = readFileSync(new URL('../ui/ui.css', import.meta.url), 'utf8');
+  const rule = css.slice(css.indexOf(`\n${selector} {`)).split('}')[0];
+  expect(rule).toContain(`background: color-mix(in srgb, var(--${token}) ${percent}%, var(--content));`);
 });

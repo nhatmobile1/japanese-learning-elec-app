@@ -90,7 +90,7 @@ export function wordRow(r: SearchResultWord): ListRow {
     open,
     term: hw.base,
     reading: hw.reading,
-    gloss: cleanGloss(r.gloss).text,
+    gloss: r.kind === 'chart-row' ? (r.gloss ?? '') : cleanGloss(r.gloss).text,
     tag: tags.length ? tags[0] + (tags.length > 1 ? ` +${tags.length - 1}` : '') : null,
     // A chart hit says which page it is on.
     meta: r.kind === 'chart-row' ? (r.sources[0]?.sourceRef ?? null) : wordMeta(r),

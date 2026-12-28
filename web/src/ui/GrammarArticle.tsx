@@ -5,7 +5,8 @@ import { parseFurigana } from '../lib/furigana';
 import { visibleBlocks } from '../lib/grammarBlocks';
 import type { WordRef } from '../lib/viewModel';
 import type { GrammarContentBlock, GrammarDetailResponse } from '../types';
-import { Ruby } from './Ruby';
+import { Inline, NoteBlocks } from './NoteBlocks';
+import { JapaneseRuns, Ruby } from './Ruby';
 import type { Library } from './useLibrary';
 
 /** Kana or kanji: a category such as だ/です is Japanese, "Verb Form" is not. */
@@ -111,16 +112,33 @@ function noteRef(n: GrammarDetailResponse['lessonNotes'][number]): WordRef {
 
 /** Detail pane for a grammar-guide point (design §7.4). The parent keys it by open item. */
 export default function GrammarArticle({ lib }: { lib: Library }): JSX.Element {
-  const { point: data, error } = lib.detail;
+  const { open, point: data, error } = lib.detail;
   // Until the point loads the pane stays empty; a failed load shows only the error (no header data).
   if (!data) {
     return <div className="detail-in">{error && <p className="wd-error">{error}</p>}</div>;
   }
 
   const { point, lessonNotes } = data;
-  const blocks = visibleBlocks(data.content?.content ?? []);
+  // A page made from the owner's own note: its own renderer, and no lesson section.
+  const note = point.source === 'notes';
+  const content = data.content?.content ?? [];
+  const blocks = note ? content : visibleBlocks(content);
   const category = point.categories[0];
   const meta: ReactNode[] = [];
+  if (note) {
+    meta.push(
+      <span key="note" className="tag lesson">
+        Your notes
+      </span>,
+    );
+    if (point.file) {
+      meta.push(
+        <span key="file">
+          <JapaneseRuns text={point.file} />
+        </span>,
+      );
+    }
+  }
   if (point.jlptLevel) {
     meta.push(
       <span key="jlpt" className={`tag ${point.jlptLevel.toLowerCase()}`}>
@@ -149,7 +167,7 @@ export default function GrammarArticle({ lib }: { lib: Library }): JSX.Element {
         <h1 className="ga-title">
           <span lang="ja">{point.title}</span>
         </h1>
-        {point.description && <p className="ga-desc">{point.description}</p>}
+        {point.description && <p className="ga-desc">{note ? <Inline text={point.description} /> : point.description}</p>}
         {meta.length > 0 && (
           <div className="wd-meta">
             {meta.flatMap((m, i) =>
@@ -165,7 +183,7 @@ export default function GrammarArticle({ lib }: { lib: Library }): JSX.Element {
           </div>
         )}
       </header>
-      {lessonNotes.length > 0 && (
+      {!note && lessonNotes.length > 0 && (
         <section className="wd-sec">
           <h2>
             From your lessons <span className="count">{lessonNotes.length.toLocaleString('en-US')}</span>
@@ -193,9 +211,11 @@ export default function GrammarArticle({ lib }: { lib: Library }): JSX.Element {
       )}
       {blocks.length > 0 && (
         <div className="ga-body">
-          {blocks.map((b, i) => (
-            <Block key={i} b={b} />
-          ))}
+          {note ? (
+            <NoteBlocks blocks={blocks} anchor={(open?.type === 'grammar-point' && open.anchor) || null} />
+          ) : (
+            blocks.map((b, i) => <Block key={i} b={b} />)
+          )}
         </div>
       )}
     </div>
