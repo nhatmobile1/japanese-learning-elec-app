@@ -77,6 +77,12 @@ function quoteBlock(quoted: string[]): GrammarContentBlock | null {
   return { type: 'callout', title: '', text };
 }
 
+/** The next line from `i` on that is not blank. */
+function skipBlank(lines: string[], i: number): number {
+  while (i < lines.length && !lines[i].trim()) i++;
+  return i;
+}
+
 /** Arrow items become examples; runs of the other items stay together as lists. */
 function listBlocks(items: string[], ordered: boolean): GrammarContentBlock[] {
   const blocks: GrammarContentBlock[] = [];
@@ -138,10 +144,12 @@ export function parseNote(text: string, fileName: string): ParsedNote {
     } else if (LIST_RE.test(line)) {
       const ordered = /^\s*\d/.test(line);
       const items: string[] = [];
-      for (; i < lines.length; i++) {
-        const item = lines[i].match(LIST_RE);
-        if (!item || RULE_RE.test(lines[i]) || /^\d/.test(item[1]) !== ordered) break;
+      // Blank lines between items of the same kind do not end the list.
+      for (let next = i; next < lines.length; next = skipBlank(lines, i)) {
+        const item = lines[next].match(LIST_RE);
+        if (!item || RULE_RE.test(lines[next]) || /^\d/.test(item[1]) !== ordered) break;
         items.push(item[2].trim());
+        i = next + 1;
       }
       blocks.push(...listBlocks(items, ordered));
     } else if (isTableStart(lines, i)) {

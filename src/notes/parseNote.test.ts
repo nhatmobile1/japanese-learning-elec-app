@@ -92,6 +92,26 @@ describe('parseNote blocks', () => {
     expect(p('1. one\n2. two').blocks).toEqual([{ type: 'list', items: ['one', 'two'], ordered: true }]);
   });
 
+  it('keeps one list when blank lines separate items of the same kind', () => {
+    expect(p('1. one\n\n2. two\n\n\n3. three').blocks).toEqual([
+      { type: 'list', items: ['one', 'two', 'three'], ordered: true },
+    ]);
+    expect(p('- one\n\n- two').blocks).toEqual([{ type: 'list', items: ['one', 'two'], ordered: false }]);
+  });
+
+  it('ends a list at a blank line followed by anything else', () => {
+    expect(p('- one\n\n1. two').blocks).toEqual([
+      { type: 'list', items: ['one'], ordered: false },
+      { type: 'list', items: ['two'], ordered: true },
+    ]);
+    expect(p('1. one\n\ntext\n\n2. two').blocks).toEqual([
+      { type: 'list', items: ['one'], ordered: true },
+      { type: 'paragraph', text: 'text' },
+      { type: 'list', items: ['two'], ordered: true },
+    ]);
+    expect(p('1. one\n\n').blocks).toEqual([{ type: 'list', items: ['one'], ordered: true }]);
+  });
+
   it('keeps source order when a list mixes plain items and examples', () => {
     expect(p('- one\n- 雨だ。*→ Rain.*\n- two').blocks).toEqual([
       { type: 'list', items: ['one'], ordered: false },
