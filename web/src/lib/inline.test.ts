@@ -60,9 +60,17 @@ describe('parseInline', () => {
     expect(parseInline('*a **b* c**')).toEqual([i(t('a **b')), t(' c**')]);
   });
 
-  test('a（…） pair is never split across text nodes', () => {
-    expect(parseInline('漢字（*かんじ）a*')).toEqual([t('漢字（*かんじ）a*')]);
-    expect(parseInline('*a 漢字（かん*じ）')).toEqual([t('*a 漢字（かん*じ）')]);
+  test('markers and br work inside full-width parentheses', () => {
+    expect(parseInline('（**x**）')).toEqual([t('（'), b(t('x')), t('）')]);
+    expect(parseInline('（a<br>b）')).toEqual([t('（a'), br, t('b）')]);
+  });
+
+  test('furigana without markers is one text node', () => {
+    expect(parseInline('漢字（かな）')).toEqual([t('漢字（かな）')]);
+  });
+
+  test('a code span keeps full-width parentheses verbatim', () => {
+    expect(parseInline('`漢字（*かな*）`')).toEqual([{ type: 'code', text: '漢字（*かな*）' }]);
   });
 
   test('only markers and punctuation comes back as literal text', () => {

@@ -4,9 +4,8 @@ export type InlineNode =
   | { type: 'code'; text: string }
   | { type: 'br' };
 
-// In order: a （…） pair (kept whole for furigana, so no marker inside it counts), a code span, <br>, a run of
-// asterisks, any other character.
-const TOKEN_RE = /（[^（）]*）|`((?:（[^（）]*）|（(?![^（）]*）)|[^`（])+)`|(<br ?\/?>)|(\*+)|[\s\S]/giu;
+// In order: a code span, <br>, a run of asterisks, any other character.
+const TOKEN_RE = /`([^`]+)`|(<br ?\/?>)|(\*+)|[\s\S]/giu;
 const NON_SPACE_RE = /^\S/;
 const ENDS_NON_SPACE_RE = /\S$/;
 
