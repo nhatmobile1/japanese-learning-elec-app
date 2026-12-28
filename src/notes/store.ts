@@ -98,7 +98,7 @@ export class NoteStore {
     return this.pages.get(slug) ?? null;
   }
 
-  /** Pages matching `q`, scored like the bundled grammar points. */
+  /** Pages matching `q`, in the grammar-point tiers minus the slug ones: a note's slug is made up. */
   searchPages(q: string): SearchResultWord[] {
     const qJa = foldForSearch(q);
     const qEn = q.normalize('NFKC').toLowerCase().trim().replace(/\s+/g, ' ');
@@ -106,23 +106,23 @@ export class NoteStore {
     const en = enMatcher(qEn);
 
     return [...this.pages.values()]
-      .map(({ slug, title, description }) => ({
-        title,
-        description,
-        fields: { slug, title_f: foldForSearch(title), desc_f: description.normalize('NFKC').toLowerCase() },
+      .map((page) => ({
+        page,
+        // No slug to match on.
+        fields: { slug: '', title_f: foldForSearch(page.title), desc_f: page.description.normalize('NFKC').toLowerCase() },
       }))
-      .filter(({ fields }) => fields.title_f.includes(qJa) || fields.slug.includes(qEn) || fields.desc_f.includes(qEn))
-      .map(({ title, description, fields }) => ({
+      .filter(({ fields }) => fields.title_f.includes(qJa) || fields.desc_f.includes(qEn))
+      .map(({ page, fields }) => ({
         normTerm: null,
-        term: title,
+        term: page.title,
         reading: null,
-        gloss: description,
+        gloss: page.description,
         kind: 'grammar-point',
         occurrenceCount: 0,
         lessonCount: 0,
         sources: [{ sourceType: 'reference', sourceRef: 'Notes' }],
         score: scoreGrammarPoint(fields, qJa, en),
-        slug: fields.slug,
+        slug: page.slug,
       }))
       .sort((a, b) => b.score - a.score);
   }

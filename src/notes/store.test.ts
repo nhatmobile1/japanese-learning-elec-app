@@ -171,17 +171,18 @@ describe('NoteStore search', () => {
   const scoreOf = (q: string) => loaded().searchPages(q)[0]?.score;
 
   it('returns a note as a grammar-point result', () => {
-    expect(loaded().searchPages('ount')).toEqual([
+    write('grammar/counters.md', COUNTERS.replace('# Counters', '# 助数詞 — Counters'));
+    expect(loaded().searchPages('counter')).toEqual([
       {
         normTerm: null,
-        term: 'Counters',
+        term: '助数詞 — Counters',
         reading: null,
         gloss: 'Counting small things',
         kind: 'grammar-point',
         occurrenceCount: 0,
         lessonCount: 0,
         sources: [{ sourceType: 'reference', sourceRef: 'Notes' }],
-        score: 450, // slug substring
+        score: 400, // title substring
         slug: 'note-counters',
       },
     ]);
@@ -190,10 +191,14 @@ describe('NoteStore search', () => {
   it('scores by the grammar-point tiers', () => {
     expect(scoreOf('Counters')).toBe(1000);
     expect(scoreOf('count')).toBe(600); // title prefix
-    expect(scoreOf('note-pairs')).toBe(600); // exact slug
     expect(scoreOf('erb pai')).toBe(400); // title substring
     expect(scoreOf('small')).toBe(300); // whole word in the description
     expect(scoreOf('mall thi')).toBe(150); // other description substring
+  });
+
+  it('never matches on the slug, which is made up from the file name', () => {
+    expect(loaded().searchPages('note')).toEqual([]);
+    expect(loaded().searchPages('note-pairs')).toEqual([]);
   });
 
   it('matches a title prefix after a leading 〜', () => {
