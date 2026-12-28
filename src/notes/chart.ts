@@ -6,7 +6,7 @@ import type { SearchResultWord } from '../search.js';
 interface Alternative {
   term: string;
   readings: string[];
-  /** The folded term and readings: what exact and prefix matching compare against. */
+  /** The folded term, as written and without outer tildes, and readings: what exact and prefix matching compare against. */
   keys: string[];
 }
 
@@ -30,6 +30,8 @@ const ALTERNATIVE_RE = /(?:・|／| \/ )(?![^（）]*）)/;
 const READING_CHOICE_RE = /（([^（）]*(?:・|／| \/ )[^（）]*)）/;
 const READING_SEPARATOR_RE = /・|／| \/ /;
 
+const OUTER_TILDES_RE = /^[〜～]+|[〜～]+$/g;
+
 const plain = (s: string) => s.replace(MARKUP_RE, '').trim();
 const headwordOf = (cell: string) => stripReadings(plain(cell.split(BREAK_RE)[0])).trim();
 const foldEnglish = (s: string) => s.normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
@@ -49,8 +51,11 @@ function alternativesOf(cell: string): Alternative[] {
     .split(ALTERNATIVE_RE)
     .map((form) => {
       const term = stripReadings(form).trim();
-      const readings = hasKanji(term) ? readingsOf(form.trim()) : [];
-      return { term, readings, keys: [term, ...readings].map(foldForSearch) };
+      // `〜ている` is looked up as `ている`; a tilde would also stop a reading from being extracted.
+      const bare = form.trim().replace(OUTER_TILDES_RE, '');
+      const readings = hasKanji(term) ? readingsOf(bare) : [];
+      const keys = [term, stripReadings(bare).trim(), ...readings].map(foldForSearch).filter(Boolean);
+      return { term, readings, keys };
     })
     .filter((a) => a.term);
 }

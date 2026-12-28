@@ -88,6 +88,41 @@ describe('searchChartRows', () => {
     expect(hit('dogs small')[0]).toMatchObject({ score: 500, anchor: { table: 0, row: 0, col: null } });
   });
 
+  describe('a headword written with a tilde', () => {
+    const forms = pageOf('forms', `# Forms
+
+| Form | Meaning |
+|---|---|
+| 〜ている | ongoing |
+| ～ておく | in advance |
+| お〜 | polite |
+| 〜前（まえ・ぜん） | before |
+| 〜食（た）べる | eat |
+`);
+    const top = (q: string) => searchChartRows([forms], q)[0];
+
+    it('is an exact match without the tilde, and is shown with it', () => {
+      expect(top('ている')).toMatchObject({ score: 1000, term: '〜ている', anchor: { table: 0, row: 0, col: null } });
+      expect(top('ておく')).toMatchObject({ score: 1000, term: '～ておく' });
+      expect(top('ぜん')).toMatchObject({ score: 1000, term: '〜前', reading: 'ぜん' });
+      expect(top('たべる')).toMatchObject({ score: 1000, term: '〜食べる', reading: 'たべる' });
+    });
+
+    it('is a prefix match without the tilde', () => {
+      expect(top('てい')).toMatchObject({ score: 600, term: '〜ている' });
+    });
+
+    it('ignores a trailing tilde too', () => {
+      expect(top('お')).toMatchObject({ score: 1000, term: 'お〜' });
+    });
+
+    it('still matches a query typed with the tilde', () => {
+      expect(top('〜ている')).toMatchObject({ score: 1000, term: '〜ている' });
+      expect(top('〜てい')).toMatchObject({ score: 600, term: '〜ている' });
+      expect(top('～ておく')).toMatchObject({ score: 1000, term: '～ておく' });
+    });
+  });
+
   it('gives one prefix hit per row, on its lowest column', () => {
     const hits = hit('さん');
     expect(hits.every((h) => h.score === 600)).toBe(true);
