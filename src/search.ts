@@ -2,6 +2,13 @@ import type { DatabaseSync } from 'node:sqlite';
 import { foldForSearch } from './lib/japanese.js';
 import { chapterOf, textbookOf } from './lib/textbook.js';
 
+/** Where in a page's tables a chart-row hit landed. */
+export interface ChartAnchor {
+  table: number;
+  row: number | null;
+  col: number | null;
+}
+
 export interface SearchResultWord {
   normTerm: string | null;
   term: string;
@@ -13,6 +20,7 @@ export interface SearchResultWord {
   sources: { sourceType: string; sourceRef: string }[];
   score: number;
   slug?: string;
+  anchor?: ChartAnchor;
 }
 
 interface Row {
