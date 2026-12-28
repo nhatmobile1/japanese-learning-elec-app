@@ -47,7 +47,7 @@ describe.each(PALETTE_IDS.flatMap((id) => (['light', 'dark'] as const).map((th) 
   const t = deriveTokens(PALETTES[id][th], th);
   test.each(PAIRS)('%s on %s ≥ 4.5', (fg, bg) => expect(contrast(t[fg], t[bg])).toBeGreaterThanOrEqual(4.5));
   // Note pages: bold in a tinted cell stays ink (`.hit strong` in ui.css), since accent misses 4.5:1 there in some
-  // sets; ink2 is the furigana and code colour on both tints.
+  // sets; ink2 is the furigana colour on both tints.
   const over = ({ token, percent }: Tint) => mix(t[token], t.content, percent / 100);
   test.each([['callout', CALLOUT_TINT], ['anchor', ANCHOR_TINT]] as const)('ink and ink2 on the %s tint ≥ 4.5', (_, tint) => {
     expect(contrast(t.ink, over(tint))).toBeGreaterThanOrEqual(4.5);
