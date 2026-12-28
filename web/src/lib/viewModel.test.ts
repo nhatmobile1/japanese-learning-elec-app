@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { Entry, SearchResultWord, WordResponse } from '../types';
+import type { Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
 import {
-  distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch, itemLinks,
-  markRuby, occurrenceRef, sentenceRow, sourceFile, wordRow,
+  defaultOpen, distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch, itemLinks,
+  markRuby, occurrenceRef, openKey, sentenceRow, sourceFile, wordRow,
 } from './viewModel';
 import { parseFurigana } from './furigana';
 
@@ -148,5 +148,50 @@ describe('itemLinks (toolbar and Word menu share these conditions)', () => {
     expect(itemLinks(open, loaded, null).note).toBeNull();
     expect(itemLinks(open, null, '/v').note).toBeNull();
     expect(itemLinks(open, { word: null, occurrences: [], mentions: [] }, '/v').note).toBeNull();
+  });
+});
+
+describe('vault notes', () => {
+  const chart = word({
+    kind: 'chart-row', slug: 'note-counters', term: '匹', reading: 'ひき', gloss: 'small and medium animals',
+    sources: [{ sourceType: 'reference', sourceRef: '助数詞 — Counters' }], anchor: { table: 0, row: 4, col: null },
+  });
+  const point: GrammarPointSummary = { slug: 'note-counters', title: '助数詞 — Counters', description: 'Counting things', categories: [], source: 'notes', jlptLevel: null };
+  const vocab = word({ term: '本', normTerm: '本' });
+  const sentence = word({ kind: 'sentence', term: '本を読む' });
+
+  test('a chart row opens its page at the anchor and names the page', () => {
+    const row = wordRow(chart);
+    expect(row.open).toEqual({ type: 'grammar-point', slug: 'note-counters', anchor: { table: 0, row: 4, col: null } });
+    expect(row).toMatchObject({ key: 'g:note-counters#0.4.x', noteTag: 'Chart', meta: '助数詞 — Counters', term: '匹', reading: 'ひき', gloss: 'small and medium animals', tag: null, level: null, lesson: false });
+  });
+  test('openKey tells anchors apart, header row and whole row included', () => {
+    expect(openKey({ type: 'grammar-point', slug: 's' })).toBe('g:s');
+    expect(openKey({ type: 'grammar-point', slug: 's', anchor: { table: 1, row: null, col: 2 } })).toBe('g:s#1.h.2');
+    expect(openKey({ type: 'grammar-point', slug: 's', anchor: { table: 0, row: 0, col: 0 } })).toBe('g:s#0.0.0');
+  });
+  test('two chart hits and the page hit of one note have distinct keys', () => {
+    const rows = [chart, { ...chart, anchor: { table: 0, row: 5, col: null } }, word({ kind: 'grammar-point', slug: 'note-counters' })].map(wordRow);
+    expect(new Set(rows.map((r) => r.key)).size).toBe(3);
+  });
+  test('a note page is tagged Your notes in the guide list and in search; other rows are not', () => {
+    expect(grammarRow(point)).toMatchObject({ noteTag: 'Your notes', lesson: false, level: null });
+    expect(grammarRow({ ...point, slug: 'te-form', source: 'lessons' }).noteTag).toBeNull();
+    const hit = wordRow(word({ kind: 'grammar-point', slug: 'note-counters', sources: [{ sourceType: 'reference', sourceRef: 'Notes' }] }));
+    expect(hit).toMatchObject({ noteTag: 'Your notes', meta: null, lesson: false, level: null });
+    expect(hit.open).toEqual({ type: 'grammar-point', slug: 'note-counters' });
+    expect(wordRow(word({ kind: 'grammar-point', slug: 'te-form' })).noteTag).toBeNull();
+    expect(wordRow(vocab).noteTag).toBeNull();
+    expect(sentenceRow(entry()).noteTag).toBeNull();
+  });
+  test('Charts group first; the default open row is the first outside it', () => {
+    const groups = groupSearch([vocab, chart, sentence]);
+    expect(groups.map((g) => g.title)).toEqual(['Charts', 'Words', 'Sentences']);
+    expect(defaultOpen(groups)).toEqual(groups[1].rows[0].open);
+  });
+  test('a chart row opens by default only when there is nothing else', () => {
+    const groups = groupSearch([chart]);
+    expect(defaultOpen(groups)).toEqual(groups[0].rows[0].open);
+    expect(defaultOpen([])).toBeNull();
   });
 });

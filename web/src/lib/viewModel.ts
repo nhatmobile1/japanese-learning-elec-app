@@ -1,5 +1,5 @@
 /** Pure view models: server responses → list rows, groups and occurrence labels. */
-import type { Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
+import type { ChartAnchor, Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
 import { cleanGloss, formatDate, formatMonth, isIsoDate, isTextbookSource, sourceLabel, splitLine, textbookTags } from './content';
 import { baseText, headword, type RubySegment } from './furigana';
 import { jishoUrl, obsidianUrl } from './request';
@@ -13,10 +13,15 @@ export interface WordRef {
   sources: { sourceType: string; sourceRef: string }[];
   lessonCount: number;
 }
-export type OpenItem = { type: 'word'; word: WordRef } | { type: 'grammar-point'; slug: string };
+export type OpenItem =
+  | { type: 'word'; word: WordRef }
+  | { type: 'grammar-point'; slug: string; anchor?: ChartAnchor };
 
 export function openKey(o: OpenItem): string {
-  return o.type === 'word' ? 'w:' + (o.word.normTerm ?? o.word.term) : 'g:' + o.slug;
+  if (o.type === 'word') return 'w:' + (o.word.normTerm ?? o.word.term);
+  if (!o.anchor) return 'g:' + o.slug;
+  const { table, row, col } = o.anchor;
+  return `g:${o.slug}#${table}.${row ?? 'h'}.${col ?? 'x'}`;
 }
 
 export interface ListRow {
@@ -29,6 +34,8 @@ export interface ListRow {
   meta: string | null;
   level: string | null;
   lesson: boolean;
+  /** Marks a row that comes from the owner's notes: a chart hit or a note page. */
+  noteTag: string | null;
   long: boolean;
 }
 export interface ListGroup {
@@ -43,6 +50,8 @@ const FULL_MONTHS = [
 
 const LONG_TERM = 9;
 
+const NOTE_PAGE_TAG = 'Your notes';
+
 function wordMeta(r: SearchResultWord): string | null {
   if (r.lessonCount > 1) return `${r.lessonCount} lessons`;
   if (r.lessonCount === 1) {
@@ -52,10 +61,16 @@ function wordMeta(r: SearchResultWord): string | null {
   return null;
 }
 
+/** A search hit only says it is a note page through its slug: no bundled guide slug starts with `note-`. */
+function searchNoteTag(r: SearchResultWord): string | null {
+  if (r.kind === 'chart-row') return 'Chart';
+  return r.kind === 'grammar-point' && r.slug?.startsWith('note-') ? NOTE_PAGE_TAG : null;
+}
+
 export function wordRow(r: SearchResultWord): ListRow {
   const open: OpenItem =
-    r.kind === 'grammar-point' && r.slug
-      ? { type: 'grammar-point', slug: r.slug }
+    (r.kind === 'grammar-point' || r.kind === 'chart-row') && r.slug
+      ? { type: 'grammar-point', slug: r.slug, ...(r.anchor && { anchor: r.anchor }) }
       : {
           type: 'word',
           word: {
@@ -77,9 +92,11 @@ export function wordRow(r: SearchResultWord): ListRow {
     reading: hw.reading,
     gloss: cleanGloss(r.gloss).text,
     tag: tags.length ? tags[0] + (tags.length > 1 ? ` +${tags.length - 1}` : '') : null,
-    meta: wordMeta(r),
+    // A chart hit says which page it is on.
+    meta: r.kind === 'chart-row' ? (r.sources[0]?.sourceRef ?? null) : wordMeta(r),
     level: null,
     lesson: false,
+    noteTag: searchNoteTag(r),
     long: hw.long,
   };
 }
@@ -109,6 +126,7 @@ export function sentenceRow(e: Entry): ListRow {
     meta: isIsoDate(e.source_ref) ? formatDate(e.source_ref) : null,
     level: null,
     lesson: false,
+    noteTag: null,
     long: term.length > LONG_TERM,
   };
 }
@@ -125,11 +143,15 @@ export function grammarRow(p: GrammarPointSummary): ListRow {
     meta: null,
     level: p.jlptLevel,
     lesson: p.source === 'lessons',
+    noteTag: p.source === 'notes' ? NOTE_PAGE_TAG : null,
     long: p.title.length > LONG_TERM,
   };
 }
 
+export const CHARTS_GROUP = 'Charts';
+
 const SEARCH_GROUPS: { title: string; kinds: string[] }[] = [
+  { title: CHARTS_GROUP, kinds: ['chart-row'] },
   { title: 'Words', kinds: ['vocab', 'grammar'] },
   { title: 'Grammar guide', kinds: ['grammar-point'] },
   { title: 'Sentences', kinds: ['sentence'] },
@@ -140,6 +162,12 @@ export function groupSearch(results: SearchResultWord[]): ListGroup[] {
     title: g.title,
     rows: results.filter((r) => g.kinds.includes(r.kind)).map(wordRow),
   })).filter((g) => g.rows.length > 0);
+}
+
+/** The row that opens when results arrive. Charts never open by themselves unless there is nothing else. */
+export function defaultOpen(groups: ListGroup[]): OpenItem | null {
+  const group = groups.find((g) => g.title !== CHARTS_GROUP) ?? groups[0];
+  return group?.rows[0]?.open ?? null;
 }
 
 /** Split "Genki L07" into textbook "Genki" and chapter order (G = 0, L7 = 7). */

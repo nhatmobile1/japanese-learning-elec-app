@@ -1,3 +1,10 @@
+/** Where in a page's tables a chart-row hit landed. `row: null` is the header row, `col: null` a whole row. */
+export interface ChartAnchor {
+  table: number;
+  row: number | null;
+  col: number | null;
+}
+
 export interface SearchResultWord {
   normTerm: string | null;
   term: string;
@@ -9,6 +16,7 @@ export interface SearchResultWord {
   sources: { sourceType: string; sourceRef: string }[];
   score: number;
   slug?: string;
+  anchor?: ChartAnchor;
 }
 
 export interface Entry {
@@ -58,15 +66,21 @@ export interface GrammarPointSummary {
   categories: string[];
   source: string;
   jlptLevel: string | null;
+  /** The vault-relative path of a note page; only its detail response carries it. */
+  file?: string;
 }
 
 export interface GrammarContentBlock {
-  type: 'heading' | 'paragraph' | 'formula' | 'example' | 'table';
+  type: 'heading' | 'paragraph' | 'formula' | 'example' | 'table' | 'callout' | 'list';
   text?: string;
   level?: number;
   japanese?: string;
   english?: string;
   rows?: string[][];
+  title?: string;
+  items?: string[];
+  ordered?: boolean;
+  header?: boolean;
 }
 
 export interface GrammarDetailResponse {

@@ -69,3 +69,9 @@ test('history is capped at 200 locations', () => {
   let s = initialNav; for (let i = 0; i < 250; i++) s = navReducer(s, { type: 'select', open: W('w' + i) });
   expect(s.stack).toHaveLength(200); expect(s.index).toBe(199);
 });
+test('two anchors on one page are different items; the same anchor is the same item', () => {
+  const at = (row: number): OpenItem => ({ type: 'grammar-point', slug: 'note-counters', anchor: { table: 0, row, col: null } });
+  const s = run({ type: 'select', open: at(1) });
+  expect(current(navReducer(s, { type: 'select', open: at(2) })).open).toEqual(at(2));
+  expect(navReducer(s, { type: 'select', open: at(1) })).toBe(s);
+});
