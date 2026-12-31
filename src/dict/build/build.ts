@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { kataToHira } from '../../lib/japanese.js';
+import { packEntry, packKanji } from '../pack.js';
 import { createReferenceSchema } from '../schema.js';
 import { REFERENCE_FORMAT } from '../types.js';
 import { parseExamples, selectLinks } from './examples.js';
@@ -34,10 +35,15 @@ function readDates(downloadsDir: string): Record<string, string> {
 
 /** Inserts rows into a `form` or `name_form` table. */
 function formWriter(db: DatabaseSync, table: 'form' | 'name_form') {
-  const insert = db.prepare(`INSERT INTO ${table} (text, fold, seq, kind) VALUES (?, ?, ?, ?)`);
+  // OR IGNORE: an entry that lists a form twice must not stop the build.
+  const insert = db.prepare(`INSERT OR IGNORE INTO ${table} (text, kind, seq, fold) VALUES (?, ?, ?, ?)`);
+  const add = (seq: number, kind: 'k' | 'r', text: string) => {
+    const fold = kataToHira(text);
+    insert.run(text, kind, seq, fold === text ? null : fold);
+  };
   return (seq: number, kanji: string[], readings: string[]) => {
-    for (const text of kanji) insert.run(text, kataToHira(text), seq, 'k');
-    for (const text of readings) insert.run(text, kataToHira(text), seq, 'r');
+    for (const text of kanji) add(seq, 'k', text);
+    for (const text of readings) add(seq, 'r', text);
   };
 }
 
@@ -45,7 +51,7 @@ async function addWords(db: DatabaseSync, file: string): Promise<Source> {
   const insert = db.prepare('INSERT INTO entry (seq, data) VALUES (?, ?)');
   const addForms = formWriter(db, 'form');
   const { created, tags, count } = await parseJmdict(gunzipText(file), (e) => {
-    insert.run(e.seq, JSON.stringify(e));
+    insert.run(e.seq, packEntry(e));
     addForms(e.seq, e.kanji.map((k) => k.text), e.readings.map((r) => r.text));
   });
   const insertTag = db.prepare('INSERT INTO tag (code, description) VALUES (?, ?)');
@@ -56,7 +62,7 @@ async function addWords(db: DatabaseSync, file: string): Promise<Source> {
 async function addKanji(db: DatabaseSync, file: string): Promise<Source> {
   const insert = db.prepare('INSERT INTO kanji (literal, data) VALUES (?, ?)');
   const { created, count } = await parseKanjidic(gunzipText(file), (k) => {
-    insert.run(k.literal, JSON.stringify(k));
+    insert.run(k.literal, packKanji(k));
   });
   return { name: 'KANJIDIC2', date: created, records: count };
 }

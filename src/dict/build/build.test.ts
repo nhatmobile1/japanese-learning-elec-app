@@ -4,8 +4,11 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import zlib from 'node:zlib';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { unpackEntry } from '../pack.js';
+import type { DictEntry } from '../types.js';
 import { BASE_URL, MINIMUMS, SOURCE_FILES, buildReference, download } from './build.js';
-import { makeFixtureReference, writeDictSources } from '../../../tests/dictFixture.js';
+import { parseJmdict } from './jmdict.js';
+import { JMDICT_XML, makeFixtureReference, writeDictSources } from '../../../tests/dictFixture.js';
 
 const NONE = { entries: 0, kanji: 0, kanjiWithParts: 0, pairs: 0 };
 
@@ -53,6 +56,22 @@ describe('buildReference', () => {
       { name: 'KRADFILE', date: '2026-11-20', records: 6 }, { name: 'RADKFILE', date: '2026-11-20', records: 35 },
       { name: 'Tanaka Corpus', date: '2026-11-21', records: 7 }]);
     expect(db.n("SELECT COUNT(*) AS n FROM sqlite_master WHERE name = 'name'")).toBe(0);
+  });
+
+  test('stores entries packed, and a folded form only where it differs', async () => {
+    const db = read(await makeFixtureReference(dir));
+    const data = (seq: number) => db.get(`SELECT data FROM entry WHERE seq = ${seq}`).data as string;
+    let drawer: DictEntry | undefined;
+    await parseJmdict((async function* () { yield JMDICT_XML; })(), (e) => {
+      if (e.seq === 1000010) drawer = e;
+    });
+
+    expect(db.get("SELECT fold FROM form WHERE text = 'ひきだし'")).toEqual({ fold: null });
+    expect(db.get("SELECT fold FROM form WHERE text = 'ラーメン'")).toEqual({ fold: 'らーめん' });
+    expect(data(1000100)).toBe(
+      '{"readings":[{"text":"テレビ","pri":["gai1"]}],"senses":[{"pos":["n"],"gloss":["television","TV"],"misc":["abbr"]}]}',
+    );
+    expect(unpackEntry(1000010, data(1000010))).toEqual(drawer);
   });
 
   test('returns the sources and the size, and records when it was built', async () => {
