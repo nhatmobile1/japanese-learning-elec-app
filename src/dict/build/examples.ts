@@ -49,7 +49,8 @@ function bestFirst(a: Candidate, b: Candidate): number {
 
 /**
  * The links to store, best first within each word (headword, reading and entry number), and the
- * sentences they point to. A sentence counts once for a word, however often it uses it.
+ * sentences they point to. Among the best three, a sentence counts once for a word, however often
+ * it uses it; `keepAll` keeps every link.
  */
 export function selectLinks(all: Example[], keepAll: boolean): { pairs: ExamplePair[]; links: (ExampleLink & { pair: number })[] } {
   const words = new Map<string, Candidate[]>();
@@ -64,7 +65,7 @@ export function selectLinks(all: Example[], keepAll: boolean): { pairs: ExampleP
       }
       // Sentences arrive in file order, so an earlier use of the word in this one is the last added.
       const last = candidates[candidates.length - 1];
-      if (last.index !== index) candidates.push({ link, index, length });
+      if (keepAll || last.index !== index) candidates.push({ link, index, length });
       else if (link.checked) last.link = link;
     }
   });

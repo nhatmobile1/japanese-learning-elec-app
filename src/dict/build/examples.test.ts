@@ -77,4 +77,11 @@ describe('selectLinks', () => {
     const twice = [{ pair: catPair(1, '猫と猫'), links: [catLink, { ...catLink, checked: true }] }];
     expect(selectLinks(twice, false).links).toEqual([{ ...catLink, checked: true, pair: 0 }]);
   });
+
+  test('keeps every use of a word in a sentence when asked for all of them', () => {
+    const twice = [{ pair: catPair(1, '猫と猫'), links: [catLink, { ...catLink, checked: true }] }];
+    expect(selectLinks(twice, true).links).toEqual([{ ...catLink, checked: true, pair: 0 }, { ...catLink, pair: 0 }]);
+    const senses = [{ pair: catPair(1, '猫と猫'), links: [{ ...catLink, sense: 2 }, { ...catLink, sense: 1 }] }];
+    expect(selectLinks(senses, true).links.map((l) => l.sense)).toEqual([2, 1]);
+  });
 });
