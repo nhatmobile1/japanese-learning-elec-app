@@ -767,3 +767,8 @@ Made by the controller on 2026-12-31; the design carries them in §6.1 and lists
 - **Task 3, `conjugate`:** it also returns `null` for a `v5k` form ending in 行く, 往く, 逝く, 征く, いく or ゆく; for a `v5u-s` form unless it ends in 問う, 訪う, 請う, 乞う or 恋う (a `v5u-s` form in kana gets none); and for a `v5u` form ending in たもう. Found by the task review and by a check of every entry of the dictionary file.
 - **Task 4, `wordForms`:** `FormsInput` has one more field, `suruEntries: string[][]` (the word-type codes of each dictionary entry spelled `<form>する`, all its senses together). In the shortened する/します rule, any such entry that includes `vs-s` or `vs-c`, or lacks `vs-i`, means no table. `entryPayload` fills the field, looking entries up only for a shortened note ending in する or します.
 - **Controller checks:** the table count on the scratch copy is 1,365, not 1,368 (rules 3 and 4 of §6.1 withhold three words that a count by class alone includes). 18 cells hold 々, part of the dictionary form.
+- **Final review, one fix wave (commit after 614c06c):**
+  - `.kj-word-reading` may shrink with an ellipsis; the word is never cut unless wider than the row; the meaning takes what is left.
+  - `FormsInput` has `mayBePolite: boolean`: a shortened note ending in します gets no table when the dictionary has a `v5s` entry spelled `<form>す` and either the form has no kanji or a reading of the matched entry equals that verb's reading with す replaced by し. `entryPayload` fills it.
+  - `wordForms`: the class is the only supported code of the first sense shown; two different supported codes, no table.
+  - `conjugate`: for `vk` written with 来 and `adj-ix` written with kanji, the kana written before 来る (or before the last kanji) must be the end of the reading's stem, else `null`.

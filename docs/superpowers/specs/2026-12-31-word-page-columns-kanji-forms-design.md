@@ -131,7 +131,9 @@ words that are written with that kanji.
 - **What shows.** A small heading, "Your words with 遅" and the count, then the first five words.
   A "Show all N" button, where N is the count, reveals the rest in place. Each row is one line:
   the word, its reading when it has one, and its meaning as the word list shows it, cut with an
-  ellipsis when it does not fit.
+  ellipsis when it does not fit. When the word and its reading alone are wider than the row, the
+  reading is cut with an ellipsis too and the meaning is left out; the word itself is never cut
+  unless it is wider than the row.
 - **A row is a link.** Pressing it opens that word's page the way a "Related grammar" link opens
   its page, so Back returns. Each word is sent with everything a row of the word list carries, so
   the page it opens has its full header at once (textbook tag, lesson count, dates).
@@ -158,9 +160,15 @@ dictionary form the note matched. Nothing is stored. A word gets a table when al
    - a note written with する or します on the end, matched by taking that off, is a **する-verb**.
      The exception: when the dictionary has an entry of its own spelled with する on that stem and
      that entry is not a plain する-verb (it carries `vs-s` or `vs-c`, or lacks `vs-i`), the word
-     gets no table. 供します is 供する, a `vs-s` verb, and 供できる is not a form of it;
-   - otherwise the class is the first supported word-type code of the first sense the page
-     shows. A class that appears only in a later sense does not count: まだ is an adverb first and
+     gets no table. 供します is 供する, a `vs-s` verb, and 供できる is not a form of it.
+     A second exception, for a note that ends in します: when the dictionary has a `v5s` verb
+     spelled as the stem followed by す, the note may be that verb's polite form, and it gets no
+     table if the stem is written in kana (すごします is 過ごす) or if the matched noun is that
+     verb's own stem form (引越 read ひっこし beside 引越す read ひっこす). 指示します keeps its table:
+     指示 is read しじ and 指示す さししめす, so the する-verb is the one meant;
+   - otherwise the class is the only supported word-type code of the first sense the page
+     shows; a first sense with two different supported codes (勝つる is filed as `v1` and `v5r`)
+     gives no table. A class that appears only in a later sense does not count: まだ is an adverb first and
      a な-adjective only in its fifth sense, and まだに is not a word.
 3. The dictionary form ends the way its class does (a `v5k` word in く, an `adj-i` word in い, and
    so on). If it does not, there is no table.
@@ -359,7 +367,9 @@ changes with the form, which is 来る written with its kanji and an `adj-ix` wo
 kanji and read with a final いい. The reading starts from the word's own reading; when the note
 gives none, from the entry's first reading that applies to that written form (for 良い that can
 be よい, and then the table is the plain い-adjective one). A word that would need a reading and
-has neither gets no table.
+has neither gets no table. Nor does one whose reading does not fit what is written: the kana
+written just before 来る, or before the last kanji of an いい-adjective, must be the end of the
+reading's stem (あったま来る with the reading あたまにくる gets none).
 
 ### 6.5 The short table
 
@@ -449,6 +459,24 @@ otherwise have shown a wrong form. They are written into section 6.1 above; this
   幸いします and kana spellings); none is among the owner's 157 する-words today.
 - **Measured count:** 1,365 tables, not 1,368 (6.1). 18 cells hold 々, which is part of the
   dictionary form itself (section 9 says kana, kanji and the long-vowel mark).
+- **A します note that may be a す-verb's polite form gets no table** (6.1, rule 2). In the
+  dictionary file this withholds 15 kana spellings (すごします, とかします, けがします, ほごします and
+  others) and 6 kanji spellings (引越します, 呼出します, 指差します, 持越します, 貸出します, 払戻します);
+  36 kanji spellings with unrelated readings keep their table (指示します, 脱出します, 解明します).
+  The cost: けがします is more often 怪我する than 汚す, and it gets no table either; noted as
+  けがする or 怪我します it does. None of the owner's 22 します words is touched today.
+- **A first sense with two supported classes gets no table** (6.1, rule 2): four spellings in
+  the dictionary file (勝つる, かつる, 厭う, いとう), none of the owner's.
+- **A reading that does not fit the written form gives no table** (6.4): one spelling of the 222
+  that show readings (あったま来る).
+- **A kanji-list row that is too narrow** (5) cuts the reading with an ellipsis and leaves the
+  meaning out, instead of clipping the reading mid-character. Seen at the Large text size in the
+  narrowest window, and at the Default size with a word of eight characters or more.
+- **Left as they are,** each small and none showing wrong content: a word whose kanji is only
+  inside a ［…］ aside is still listed under that kanji (2 of the owner's 9,392 words); while a
+  page loads its header is one column wide and spans the page's columns once loaded, so a very
+  long meaning can re-wrap; pressing "Show all N" leaves keyboard focus on the page, not on the
+  newly shown rows; a する-verb in kana whose noun ends in が (けがする) shows no Potential row.
 - **良い and readings** (6.4): a note 良い, read いい or よい, matches the dictionary's よい entry
   and gets the plain い-adjective table with no readings, as 6.4 says. Readings beside the cells
   are seen on an いい-adjective written with kanji, such as 格好良い, and on 来る.
