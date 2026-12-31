@@ -5,7 +5,7 @@ export interface CleanGloss {
   pos: string | null;
 }
 
-const POS_LABELS: Record<string, string> = {
+export const POS_LABELS: Record<string, string> = {
   n: 'noun',
   v: 'verb',
   'u-v': 'u-verb',

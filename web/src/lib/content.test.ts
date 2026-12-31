@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
-import { cleanGloss, formatDate, formatMonth, isIsoDate, sourceLabel, splitLine, textbookTags } from './content';
+import { OWN_POS_CODES } from '../../../src/dict/match';
+import { cleanGloss, formatDate, formatMonth, isIsoDate, POS_LABELS, sourceLabel, splitLine, textbookTags } from './content';
 
 describe('cleanGloss', () => {
   test.each([
@@ -21,6 +22,8 @@ describe('cleanGloss', () => {
   });
   test('first code wins as the label, all codes are stripped', () =>
     expect(cleanGloss('study n. irr-v.')).toEqual({ text: 'study', pos: 'noun' }));
+  test('the dictionary matching knows the same codes', () =>
+    expect([...OWN_POS_CODES].sort()).toEqual(Object.keys(POS_LABELS).sort()));
 });
 
 describe('source labels', () => {
