@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { makeFixtureReference } from '../../tests/dictFixture.js';
 import { matchWord } from './match.js';
 import { candidatePayload, entryPayload, hasOwnExample, kanjiPayload, wordReference } from './present.js';
-import { openReference, type Reference } from './reference.js';
+import { openReference, type Reference, type StoredLink } from './reference.js';
 
 let dir: string;
 let ref: Reference;
@@ -116,6 +116,47 @@ describe('the example', () => {
   test('is not used when it names a reading the entry lacks', () => {
     expect(p('辛い', 'からい', 'spicy')!.example).toMatchObject({ ja: 'このカレーは辛い。' });
     expect(p('辛い', 'つらい', 'painful')!.example).toBeNull();
+  });
+
+  test('is not taken from a written form the reading does not apply to', () => {
+    expect(p('抽斗', 'ひきいだし', 'drawer')!.example).toBeNull();
+    expect(p('抽斗', null, 'drawer')!.example).toMatchObject({ ja: 'きれいなタオルは引き出しにありますよ。' });
+  });
+
+  /** The example of a fixture word when the only stored links are `links`. */
+  function exampleWith(term: string, reading: string | null, gloss: string, links: Partial<StoredLink>[]) {
+    const stored = links.map((l) => ({ headword: '', reading: null, seq: null, checked: false, ja: '', en: '', ...l }));
+    const stub = { links: (headword: string) => stored.filter((l) => l.headword === headword) } as unknown as Reference;
+    return entryPayload(stub, matchWord(ref, { term, reading, gloss }), true)!.example;
+  }
+
+  test('is not taken from a written form that only a trimmed sense applies to', () => {
+    expect(exampleWith('締める', 'しめる', 'to tie', [{ headword: '閉める', ja: '一', en: 'one' }])).toBeNull();
+    expect(exampleWith('締める', 'しめる', 'to tie', [{ headword: '締める', ja: '一', en: 'one' }]))
+      .toEqual({ ja: '一', en: 'one' });
+  });
+
+  test('is not used when it names a reading other than the own one', () => {
+    const other = { headword: '上手', reading: 'じょうず', ja: '一', en: 'one' };
+    const own = { headword: '上手', reading: 'かみて', ja: '二', en: 'two' };
+    const plain = { headword: '上手', ja: '三', en: 'three' };
+    expect(exampleWith('上手', 'かみて', 'stage', [other, own])).toEqual({ ja: '二', en: 'two' });
+    expect(exampleWith('上手', 'かみて', 'stage', [other])).toBeNull();
+    expect(exampleWith('上手', 'かみて', 'stage', [plain])).toEqual({ ja: '三', en: 'three' });
+    // Without a reading of its own, any of the entry's will do.
+    expect(exampleWith('上手', null, 'stage', [other])).toEqual({ ja: '一', en: 'one' });
+  });
+
+  test('compares the reading a link names with katakana folded', () => {
+    expect(exampleWith('上手', 'かみて', 'stage', [{ headword: '上手', reading: 'カミテ', ja: '一', en: 'one' }]))
+      .toEqual({ ja: '一', en: 'one' });
+  });
+
+  test('is not used when it names another entry', () => {
+    expect(exampleWith('引き出し', 'ひきだし', 'drawer', [
+      { headword: '引き出し', seq: 1000020, ja: '一', en: 'one' },
+      { headword: '引き出し', seq: 1000010, ja: '二', en: 'two' },
+    ])).toEqual({ ja: '二', en: 'two' });
   });
 });
 

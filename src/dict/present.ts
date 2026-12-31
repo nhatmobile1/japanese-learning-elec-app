@@ -1,9 +1,9 @@
 /** Shapes a match into what the word page receives (spec §7.3 to §7.5, §7.7). */
-import { hasKanji } from '../lib/japanese.js';
+import { hasKanji, kataToHira } from '../lib/japanese.js';
 import { isSearchOnly, matchWord, type Candidate, type MatchResult, type OwnWord } from './match.js';
 import type { Reference } from './reference.js';
 import type {
-  DictEntry, DictForm, DictReading, RefCandidate, RefEntry, RefForm, RefKanji, RefSense, WordReference,
+  DictEntry, DictForm, DictReading, DictSense, RefCandidate, RefEntry, RefForm, RefKanji, RefSense, WordReference,
 } from './types.js';
 
 /** True when the notes already hold an example of the word: a nested line or a sentence (spec §7.4). */
@@ -16,7 +16,11 @@ export function hasOwnExample(
 }
 
 const appliesTo = (reading: DictReading, form: string) => reading.restr.length === 0 || reading.restr.includes(form);
+const senseAppliesTo = (sense: DictSense, form: string) => sense.stagk.length === 0 || sense.stagk.includes(form);
 const refForm = ({ text, info }: DictForm): RefForm => ({ text, info });
+const refSense = (s: DictSense): RefSense => ({
+  pos: s.pos, glosses: s.gloss.map((g) => g.text), field: s.field, misc: s.misc, dial: s.dial, notes: s.info,
+});
 
 /** The word's own form and reading, as one candidate entry sees them. */
 interface Own {
@@ -37,24 +41,31 @@ function ownOf(m: MatchResult, { entry, form, kind }: Candidate): Own {
 }
 
 /** The senses not kept for another written form or another reading. */
-function sensesFor(entry: DictEntry, { written, entryReading }: Own): RefSense[] {
+function sensesFor(entry: DictEntry, { written, entryReading }: Own): DictSense[] {
   return entry.senses
-    .filter((s) => written === null || s.stagk.length === 0 || s.stagk.includes(written))
-    .filter((s) => entryReading === null || s.stagr.length === 0 || s.stagr.includes(entryReading.text))
-    .map((s) => ({
-      pos: s.pos, glosses: s.gloss.map((g) => g.text), field: s.field, misc: s.misc, dial: s.dial, notes: s.info,
-    }));
+    .filter((s) => written === null || senseAppliesTo(s, written))
+    .filter((s) => entryReading === null || s.stagr.length === 0 || s.stagr.includes(entryReading.text));
 }
 
-/** The best stored sentence: under the own written form, then another one, then a reading when nothing has kanji. */
-function exampleFor(ref: Reference, entry: DictEntry, { written }: Own): RefEntry['example'] {
-  const headwords = entry.kanji.filter((k) => k.text !== written && !isSearchOnly(k)).map((k) => k.text);
+/**
+ * The best stored sentence that agrees with the own reading and the senses sent: under the own written form,
+ * then another one, then a reading when nothing has kanji.
+ */
+function exampleFor(ref: Reference, entry: DictEntry, own: Own, senses: DictSense[]): RefEntry['example'] {
+  const { written, entryReading } = own;
+  const headwords = entry.kanji
+    .filter((k) => k.text !== written && !isSearchOnly(k))
+    .filter((k) => entryReading === null || appliesTo(entryReading, k.text))
+    .filter((k) => senses.some((s) => senseAppliesTo(s, k.text)))
+    .map((k) => k.text);
   if (written !== null) headwords.unshift(written);
-  if (!entry.kanji.some((k) => hasKanji(k.text))) headwords.push(...entry.readings.map((r) => r.text));
+  const readings = (entryReading ? [entryReading] : entry.readings).map((r) => r.text);
+  if (!entry.kanji.some((k) => hasKanji(k.text))) headwords.push(...readings);
+
+  const usableReadings = new Set(readings.map(kataToHira));
   for (const headword of headwords) {
     const link = ref.links(headword).find((l) =>
-      (l.reading === null || entry.readings.some((r) => r.text === l.reading))
-      && (l.seq === null || l.seq === entry.seq));
+      (l.seq === null || l.seq === entry.seq) && (l.reading === null || usableReadings.has(kataToHira(l.reading))));
     if (link) return { ja: link.ja, en: link.en };
   }
   return null;
@@ -72,10 +83,11 @@ export function entryPayload(ref: Reference, m: MatchResult, withExample: boolea
   const { entry } = m;
   const own = ownOf(m, m.matched);
   const { written, reading, entryReading } = own;
+  const senses = sensesFor(entry, own);
   return {
     seq: entry.seq,
     common: m.matched.common,
-    senses: sensesFor(entry, own),
+    senses: senses.map(refSense),
     alsoWritten: entry.kanji
       .filter((k) => !isSearchOnly(k) && k.text !== written && (entryReading === null || appliesTo(entryReading, k.text)))
       .map(refForm),
@@ -84,7 +96,7 @@ export function entryPayload(ref: Reference, m: MatchResult, withExample: boolea
       .map(refForm),
     readingsAreAll: written !== null && entryReading === null,
     spelling: m.shortened ? spellingFor(entry, own, m.form) : null,
-    example: withExample ? exampleFor(ref, entry, own) : null,
+    example: withExample ? exampleFor(ref, entry, own, senses) : null,
   };
 }
 
@@ -102,7 +114,7 @@ function refCandidate(m: MatchResult, candidate: Candidate): RefCandidate {
     reading,
     common,
     pos: senses[0]?.pos ?? [],
-    senses: senses.slice(0, 3).map((s) => s.glosses),
+    senses: senses.slice(0, 3).map((s) => s.gloss.map((g) => g.text)),
     senseCount: senses.length,
   };
 }
