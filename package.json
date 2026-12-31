@@ -13,7 +13,8 @@
     "build:server": "esbuild src/server.ts --bundle --platform=node --format=cjs --outfile=dist-electron/server.cjs",
     "build:shell": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --format=cjs --external:electron --outdir=dist-electron --out-extension:.js=.cjs && cp electron/diag.html dist-electron/",
     "app:dev": "npm run build && npm run build:server && npm run build:shell && electron .",
-    "app:build": "npm run build && npm run build:server && npm run build:shell && electron-builder --mac"
+    "app:build": "npm run build && npm run build:server && npm run build:shell && electron-builder --mac",
+    "dict:build": "NODE_OPTIONS=--no-warnings=ExperimentalWarning tsx src/dict/build/cli.ts"
   },
   "devDependencies": {
     "@hono/node-server": "^2.0.8",

@@ -1,4 +1,8 @@
 /** Invented dictionary-style data for the reference build. Nothing here is real dictionary content. */
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { SOURCE_FILES, buildReference } from '../src/dict/build/build.js';
 
 export const JMDICT_XML = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE JMdict [
@@ -335,4 +339,51 @@ export function encodeEucJp(text: string): Buffer {
     out.push(...bytes);
   }
   return Buffer.from(out);
+}
+
+export const JMNEDICT_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE JMnedict [
+<!ELEMENT JMnedict (entry*)>
+<!ENTITY surname "family or surname">
+<!ENTITY place "place name">
+]>
+<JMnedict>
+<entry>
+<ent_seq>5000010</ent_seq>
+<k_ele><keb>田中</keb></k_ele>
+<r_ele><reb>たなか</reb></r_ele>
+<trans><name_type>&surname;</name_type><trans_det>Tanaka</trans_det></trans>
+</entry>
+<entry>
+<ent_seq>5000020</ent_seq>
+<k_ele><keb>東京</keb></k_ele>
+<r_ele><reb>とうきょう</reb></r_ele>
+<trans><name_type>&place;</name_type><trans_det>Tokyo</trans_det></trans>
+</entry>
+</JMnedict>
+`;
+
+/** Writes the fixture's source files into `dir`, gzipped and named as the real downloads are. */
+export function writeDictSources(dir: string, opts: { names?: boolean } = {}): void {
+  fs.mkdirSync(dir, { recursive: true });
+  const write = (name: string, data: string | Buffer) => fs.writeFileSync(path.join(dir, name), zlib.gzipSync(data));
+  write(SOURCE_FILES.jmdict, JMDICT_XML);
+  write(SOURCE_FILES.kanjidic, KANJIDIC_XML);
+  write(SOURCE_FILES.krad, encodeEucJp(KRAD_TEXT));
+  write(SOURCE_FILES.radk, encodeEucJp(RADK_TEXT));
+  write(SOURCE_FILES.examples, EXAMPLES_TEXT);
+  if (opts.names) write(SOURCE_FILES.names, JMNEDICT_XML);
+  fs.writeFileSync(
+    path.join(dir, 'dates.json'),
+    JSON.stringify({ [SOURCE_FILES.krad]: '2026-11-20', [SOURCE_FILES.radk]: '2026-11-20', [SOURCE_FILES.examples]: '2026-11-21' }),
+  );
+}
+
+/** Builds a small reference file in `dir` and returns its path. */
+export async function makeFixtureReference(dir: string, opts: { names?: boolean; allSentences?: boolean } = {}): Promise<string> {
+  const downloadsDir = path.join(dir, 'downloads');
+  const outFile = path.join(dir, 'reference.db');
+  writeDictSources(downloadsDir, opts);
+  await buildReference({ ...opts, downloadsDir, outFile, minimums: { entries: 0, kanji: 0, kanjiWithParts: 0, pairs: 0 } });
+  return outFile;
 }
