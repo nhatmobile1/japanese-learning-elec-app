@@ -39,6 +39,8 @@ export interface RefEntry {
   /** Set only for an entry found through a shortened form. */
   spelling: { form: string; reading: string | null } | null;
   example: { ja: string; en: string } | null;
+  /** The table of forms of a verb or adjective; null when the word gets none. */
+  forms: RefFormRow[] | null;
 }
 export interface RefCandidate { seq: number; headword: string; reading: string | null; common: boolean; pos: string[]; senses: string[][]; senseCount: number }
 /** A word of the owner's notes, as the word list sends it. */

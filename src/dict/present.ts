@@ -1,5 +1,6 @@
 /** Shapes a match into what the word page receives (spec §7.3 to §7.5, §7.7). */
 import { hasKanji, kataToHira } from '../lib/japanese.js';
+import { wordForms } from './forms.js';
 import { isSearchOnly, matchWord, type Candidate, type MatchResult, type OwnWord } from './match.js';
 import type { Reference } from './reference.js';
 import type {
@@ -82,6 +83,15 @@ function spellingFor(entry: DictEntry, { written, entryReading }: Own, form: str
   return { form, reading: reading?.text ?? null };
 }
 
+/**
+ * The reading the forms are built with: the own one, else the entry's first that applies to the written form.
+ * A word matched through a reading is its own reading, so it needs none.
+ */
+function formsReading(entry: DictEntry, { written, reading }: Own): string | null {
+  if (written === null) return null;
+  return reading ?? entry.readings.find((r) => appliesTo(r, written))?.text ?? null;
+}
+
 export function entryPayload(ref: Reference, m: MatchResult, withExample: boolean): RefEntry | null {
   if (!m.entry || !m.matched) return null;
   const { entry } = m;
@@ -101,6 +111,13 @@ export function entryPayload(ref: Reference, m: MatchResult, withExample: boolea
     readingsAreAll: written !== null && entryReading === null,
     spelling: m.shortened ? spellingFor(entry, own, m.form) : null,
     example: withExample ? exampleFor(ref, entry, own, senses) : null,
+    forms: wordForms({
+      noted: m.written,
+      shortened: m.shortened,
+      form: m.matched.form,
+      reading: formsReading(entry, own),
+      senses: senses.map((s) => s.pos),
+    }),
   };
 }
 

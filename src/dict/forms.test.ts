@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { conjugate, type FormsClass } from './forms.js';
+import { conjugate, wordForms, type FormsClass, type FormsInput } from './forms.js';
 
 type Args = [FormsClass, string, (string | null)?];
 /** Each row as "affirmative/negative" in table order; a row with no negative ends in "/". */
@@ -132,4 +132,41 @@ test('the words next to those exclusions keep their tables', () => {
   expect(conjugate('v5k-s', 'いく', null)![2].affirmative.text).toBe('いった');
   expect(conjugate('v5u', 'おもう', null)![2].affirmative.text).toBe('おもった');
   expect(conjugate('v5u', 'のたまう', null)![2].affirmative.text).toBe('のたまった');
+});
+
+describe('wordForms', () => {
+  const input = (over: Partial<FormsInput>): FormsInput =>
+    ({ noted: over.form ?? '', shortened: false, form: '', reading: null, senses: [], ...over });
+  const plain = (over: Partial<FormsInput>) => wordForms(input(over))?.[0].affirmative.text;
+
+  test('a noun noted with する or します is a する-verb', () => {
+    const suru = wordForms(input({ noted: '勉強する', shortened: true, form: '勉強', reading: 'べんきょう', senses: [['n', 'vs', 'vt']] }));
+    expect(suru).toEqual(conjugate('vs-i', '勉強する', null));
+    expect(wordForms(input({ noted: '勉強します', shortened: true, form: '勉強', senses: [['n', 'vs', 'vt']] }))).toEqual(suru);
+  });
+  test('the same noun noted without する gets no table', () =>
+    expect(wordForms(input({ form: '勉強', senses: [['n', 'vs', 'vt']] }))).toBeNull());
+  test('a な-adjective noted with な is conjugated without it', () =>
+    expect(plain({ noted: '静かな', shortened: true, form: '静か', senses: [['adj-na']] })).toBe('静かだ'));
+  test('the class is the first supported code of the first sense shown', () => {
+    expect(plain({ form: '上手', senses: [['adj-na', 'n']] })).toBe('上手だ');
+    expect(plain({ form: '元気', senses: [['n', 'adj-na'], ['n']] })).toBe('元気だ');
+    expect(wordForms(input({ form: '気付く', senses: [['v5k', 'vi']] }))).toEqual(conjugate('v5k', '気付く', null));
+  });
+  test('a class met only in a later sense does not count', () =>
+    expect(wordForms(input({ form: 'まだ', senses: [['adv'], ['adv'], ['adv'], ['adv'], ['adj-na']] }))).toBeNull());
+  test('a word with vs-c among its senses gets no table, whatever its class', () => {
+    expect(wordForms(input({ form: '愛す', senses: [['v5s', 'vs-c', 'vt']] }))).toBeNull();
+    expect(wordForms(input({ form: '達す', senses: [['v5s'], ['vs-c']] }))).toBeNull();
+  });
+  test.each([['vs-s', '愛する'], ['vz', '信ずる'], ['v5uru', '得る'], ['v4r', '有る'], ['n', '紙'], ['adv', 'ゆっくり']])(
+    'no table for %s', (code, form) => expect(wordForms(input({ form, senses: [[code]] }))).toBeNull());
+  test('no table when there is no sense or the form does not fit the class', () => {
+    expect(wordForms(input({ form: '書く', senses: [] }))).toBeNull();
+    expect(wordForms(input({ form: '書き', senses: [['v5k']] }))).toBeNull();
+  });
+  test('the reading is passed on where a table needs one', () => {
+    expect(wordForms(input({ form: '来る', reading: 'くる', senses: [['vk', 'vi']] }))![1].affirmative).toEqual({ text: '来ます', reading: 'きます' });
+    expect(wordForms(input({ form: '来る', reading: null, senses: [['vk', 'vi']] }))).toBeNull();
+  });
 });

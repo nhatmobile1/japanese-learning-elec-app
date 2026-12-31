@@ -130,6 +130,16 @@ describe('the dictionary API', () => {
     expect(await statusReference()).toBeNull();
   });
 
+  test('GET /api/word sends the forms of a verb and none for a noun or a word waiting for a choice', async () => {
+    const study = (await get('勉強する'))!.dictionary!;
+    expect(study.forms).toHaveLength(11);
+    expect(study.forms![0]).toEqual({
+      row: 'plain', affirmative: { text: '勉強する', reading: null }, negative: { text: '勉強しない', reading: null },
+    });
+    expect((await get('引き出し'))!.dictionary!.forms).toBeNull();
+    expect((await get('辛い'))!.dictionary).toBeNull();
+  });
+
   test('GET /api/dictionary-review lists the ambiguous words, newest first', async () => {
     expect(await review()).toMatchObject({ total: 2, page: 0 });
     expect((await review()).results.map((r) => r.normTerm)).toEqual(['かみ', '辛い']);

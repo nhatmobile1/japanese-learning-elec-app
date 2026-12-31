@@ -231,3 +231,31 @@ export function conjugate(cls: FormsClass, form: string, reading: string | null)
       return table(fiveStep(cls, form));
   }
 }
+
+/** What a word's forms are worked out from (design §6.1). */
+export interface FormsInput {
+  /** The note's written form, before anything was taken off it. */
+  noted: string;
+  /** True when the entry was found by taking する, します or な off the note. */
+  shortened: boolean;
+  /** The dictionary form the note matched. */
+  form: string;
+  /** The reading of `form`: the word's own, else the entry's first that applies to it; null when there is none. */
+  reading: string | null;
+  /** The word-type codes of each sense the page shows, in order. */
+  senses: string[][];
+}
+
+const isFormsClass = (code: string): code is FormsClass => (FORMS_CLASSES as readonly string[]).includes(code);
+
+/** The table of one of the owner's words, or null when it gets none. */
+export function wordForms({ noted, shortened, form, reading, senses }: FormsInput): RefFormRow[] | null {
+  if (senses.length === 0) return null;
+  // A noun noted with する is a する-verb, whatever the entry's senses say it is.
+  if (shortened && /(する|します)$/.test(noted)) return conjugate('vs-i', `${form}する`, null);
+  // 愛す and 達す are filed under an ordinary class they only partly follow.
+  if (senses.some((pos) => pos.includes('vs-c'))) return null;
+  // Only the first sense counts: まだ is a な-adjective in its fifth, and まだに is not a word.
+  const cls = senses[0].find(isFormsClass);
+  return cls ? conjugate(cls, form, reading) : null;
+}

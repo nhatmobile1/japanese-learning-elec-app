@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import { makeFixtureReference } from '../../tests/dictFixture.js';
-import { matchWord } from './match.js';
+import { matchWord, type MatchResult } from './match.js';
 import { candidatePayload, entryPayload, hasOwnExample, kanjiPayload, wordReference } from './present.js';
 import { openReference, type Reference, type StoredLink } from './reference.js';
 import type { DictEntry, DictSense } from './types.js';
@@ -95,6 +95,48 @@ describe('entryPayload', () => {
     expect(p('勉強する', null, 'to study')!.spelling).toEqual({ form: '勉強', reading: 'べんきょう' });
     // A form that is itself a reading has no second one.
     expect(p('べんきょうする', null, 'to study')!.spelling).toEqual({ form: 'べんきょう', reading: null });
+  });
+});
+
+describe('the forms', () => {
+  const form = (text: string) => ({ text, info: [], pri: [] });
+  const sense = (pos: string[]): DictSense =>
+    ({ pos, stagk: [], stagr: [], gloss: [{ text: 'x' }], field: [], misc: [], dial: [], info: [], xref: [], ant: [], lsource: [] });
+  /** A match on an entry made by hand, for classes the fixture has no word of. */
+  function matched(entry: DictEntry, noted: string, reading: string | null): MatchResult {
+    const candidate = { entry, form: noted, kind: 'k' as const, common: true };
+    return { outcome: 'auto', entry, matched: candidate, candidates: [candidate], shortened: false, written: noted, form: noted, reading };
+  }
+  const KURU: DictEntry = {
+    seq: 1, kanji: [form('来る')],
+    readings: [{ ...form('きたる'), restr: ['来たる'], noKanji: false }, { ...form('くる'), restr: [], noKanji: false }],
+    senses: [sense(['vk', 'vi'])],
+  };
+
+  test('a verb, an adjective and a noun noted with する get their table', () => {
+    expect(p('気付く', 'きづく', 'to notice')!.forms![3]).toEqual({
+      row: 'te', affirmative: { text: '気付いて', reading: null }, negative: { text: '気付かなくて', reading: null },
+    });
+    expect(p('閉める', 'しめる', 'to close')!.forms).toHaveLength(11);
+    expect(p('上手', 'じょうず', 'good at')!.forms!.map((r) => r.affirmative.text)).toEqual(['上手だ', '上手だった', '上手で', '上手なら', '上手に']);
+    expect(p('勉強する', 'べんきょうする', 'to study')!.forms![0].affirmative.text).toBe('勉強する');
+    expect(p('静かな', null, 'quiet')!.forms![0].affirmative.text).toBe('静かだ');
+  });
+  test('a noun gets none', () => {
+    expect(p('引き出し', 'ひきだし', 'drawer')!.forms).toBeNull();
+    expect(p('勉強', 'べんきょう', 'study')!.forms).toBeNull();
+  });
+  test('the class comes from the first sense the page shows, not the first of the entry', () => {
+    // Read かみて, 上手 shows only its noun sense; read じょうず or with no reading, the な-adjective one comes first.
+    expect(p('上手', 'かみて', 'stage')!.forms).toBeNull();
+    expect(p('上手', null, 'good at')!.forms).toHaveLength(5);
+  });
+  test('the reading a table needs is the own one, else the first of the entry that applies to the form', () => {
+    expect(entryPayload(ref, matched(KURU, '来る', 'くる'), false)!.forms![0].affirmative).toEqual({ text: '来る', reading: 'くる' });
+    // きたる is kept for another written form, so the first that applies is くる.
+    expect(entryPayload(ref, matched(KURU, '来る', null), false)!.forms![2].affirmative).toEqual({ text: '来た', reading: 'きた' });
+    const unread = { ...KURU, readings: [KURU.readings[0]] };
+    expect(entryPayload(ref, matched(unread, '来る', null), false)!.forms).toBeNull();
   });
 });
 
