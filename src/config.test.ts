@@ -67,4 +67,33 @@ describe('loadConfig', () => {
     const c = loadConfig({ APP_DATA_DIR: dir });
     expect(c.port).toBe(3456);
   });
+
+  test('dictionary defaults', () => {
+    expect(loadConfig({})).toMatchObject({
+      dictPath: './dict-data/reference.db',
+      dictFallbackPath: null,
+      dictChoicesPath: 'data/dictionary-choices.json',
+    });
+  });
+
+  test('a configured dictionary path wins: env beats file, file beats the bundled copy', () => {
+    const bundled = { DICT_FALLBACK_PATH: '/app/Resources/dict-data/reference.db' };
+    expect(loadConfig(bundled)).toMatchObject({
+      dictPath: bundled.DICT_FALLBACK_PATH,
+      dictFallbackPath: bundled.DICT_FALLBACK_PATH,
+    });
+    expect(loadConfig(bundled, { dictPath: '/from/file.db' }).dictPath).toBe('/from/file.db');
+    expect(loadConfig({ ...bundled, DICT_PATH: '/from/env.db' }, { dictPath: '/from/file.db' }).dictPath).toBe(
+      '/from/env.db',
+    );
+  });
+
+  test('the choices file sits in the data dir unless a path is configured', () => {
+    const appData = { APP_DATA_DIR: '/tmp/appdata' };
+    expect(loadConfig(appData).dictChoicesPath).toBe(path.join('/tmp/appdata', 'dictionary-choices.json'));
+    expect(loadConfig(appData, { dictChoicesPath: '/f.json' }).dictChoicesPath).toBe('/f.json');
+    expect(loadConfig({ DICT_CHOICES_PATH: '/e.json' }, { dictChoicesPath: '/f.json' }).dictChoicesPath).toBe(
+      '/e.json',
+    );
+  });
 });

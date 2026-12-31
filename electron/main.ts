@@ -39,6 +39,7 @@ function serverEnv(): Record<string, string> {
     ...process.env,
     APP_DATA_DIR: app.getPath('userData'),
     GRAMMAR_FALLBACK_PATH: path.join(ROOT, 'grammar-data'),
+    DICT_FALLBACK_PATH: path.join(ROOT, 'dict-data', 'reference.db'),
     WEB_DIST: path.join(ROOT, 'web/dist'),
   } as Record<string, string>;
 }

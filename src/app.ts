@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { DatabaseSync } from 'node:sqlite';
+import type { Reference } from './dict/reference.js';
 import { search, textbookWords } from './search.js';
 import { loadGrammarContent, SLUG_RE } from './grammar/load.js';
 import { titleMatchesTerm } from './grammar/match.js';
@@ -11,6 +12,7 @@ export interface AppOptions {
   grammarDataPath?: string | null;
   vaultPath?: string | null;
   notes?: NoteStore | null;
+  reference?: Reference | null;
 }
 
 const ENTRY_COLUMNS =

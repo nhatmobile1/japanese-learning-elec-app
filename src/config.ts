@@ -8,6 +8,9 @@ export interface AppConfig {
   host: string;
   grammarDataPath: string;
   grammarFallbackPath: string | null;
+  dictPath: string;
+  dictFallbackPath: string | null;
+  dictChoicesPath: string;
   webDistPath: string;
 }
 
@@ -17,6 +20,8 @@ export interface FileConfig {
   port?: number;
   host?: string;
   grammarDataPath?: string;
+  dictPath?: string;
+  dictChoicesPath?: string;
 }
 
 function readFileConfig(appDataDir: string | undefined): FileConfig {
@@ -56,6 +61,16 @@ export function loadConfig(
       env.GRAMMAR_FALLBACK_PATH ??
       './grammar-data',
     grammarFallbackPath: env.GRAMMAR_FALLBACK_PATH ?? null,
+    // The dictionary reference file, chosen the same way as the grammar data.
+    dictPath:
+      env.DICT_PATH ?? file.dictPath ?? env.DICT_FALLBACK_PATH ?? './dict-data/reference.db',
+    dictFallbackPath: env.DICT_FALLBACK_PATH ?? null,
+    dictChoicesPath:
+      env.DICT_CHOICES_PATH ??
+      file.dictChoicesPath ??
+      (env.APP_DATA_DIR
+        ? path.join(env.APP_DATA_DIR, 'dictionary-choices.json')
+        : 'data/dictionary-choices.json'),
     webDistPath: env.WEB_DIST ?? './web/dist',
   };
 }
