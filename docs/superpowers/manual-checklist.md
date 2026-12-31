@@ -140,6 +140,62 @@ keyboard; each says how it was checked. Nothing else has been done by hand yet.
 - [ ] Run `npm run app:build` and open the new app. The note pages are in the
       Grammar guide, and a Chart hit from All opens at its spot.
 
+## Dictionary and kanji
+
+Run `npm run dict:build` before `npm run app:build`. Where an item adds a
+scratch line to a lesson's Vocabulary block, delete the line afterwards.
+
+- [ ] With Appearance Light, open a noun, a verb, a する-verb, a kana word and
+      a phrase from your vocabulary. Each shows the Dictionary and Kanji
+      sections that apply (a kana word has no Kanji section), and nothing is
+      cut off. A する-verb's tag line starts with the dictionary spelling and
+      reading.
+- [ ] Set Appearance to Dark and open the same five words. All text in both
+      sections reads comfortably.
+- [ ] Add the scratch line `休会前海近光忙持猫花都熱社病離初買適 - parts check`,
+      open that word and click Show all under Kanji. The parts lines show
+      亻 𠆢 丷 刂 𠂉 辶 ⺌ 忄 扌 氵 犭 艹 阝 耂 灬 礻 疒 禸 衤 罒 啇 as characters,
+      with no empty boxes. Look hardest at 𠆢 (in 会) and 𠂉 (in 海).
+- [ ] With that word still open, repeat the check with each Japanese text font:
+      Gothic, Rounded, Textbook and Mincho. Then try each headword font.
+- [ ] Open Settings with data less than a month old. Under Sources it shows the
+      data's date and the three credits, with no warning.
+- [ ] Open Settings with data more than a month old (to see it early, set the
+      Mac's date two months ahead, then set it back). It also says to refresh
+      the data.
+- [ ] In the installed app, click each of the three source links in Settings.
+      Each opens its page in the browser.
+- [ ] Open a word from Dictionary review and click Use this entry. The section
+      shows that entry, and the word leaves the review list.
+- [ ] On the same word, click Change and use another entry. The section shows
+      the new one.
+- [ ] On another waiting word, click None of these. The section says you chose
+      none of the entries, with a Change button.
+- [ ] Click Change, then Cancel. The page goes back to what it showed, and
+      nothing is saved.
+- [ ] Settle a few waiting words. The Dictionary review count falls by one
+      each time.
+- [ ] Add a scratch word that fits several entries and is not yet in your notes
+      (for example `かみ - paper, hair`), then click back on the app's window.
+      The Dictionary review count rises.
+- [ ] Close the window with the red button, so the app keeps running. Add
+      another such word to a note, then click the Dock icon. The Dictionary
+      review count rises without a reload.
+- [ ] Quit (⌘Q) and reopen the app, then open a word you chose an entry for.
+      The choice is still there.
+- [ ] Run `npm run dict:build` and `npm run app:build`, open the new app and
+      open the same word. The choice is still there.
+- [ ] Quit the installed app (⌘Q), since it uses the same port, and run
+      `npm run dev`. Open http://localhost:5173 and choose an entry for a
+      waiting word. It saves, with no "Couldn't save your choice." line.
+- [ ] Open the installed app, which has the reference file inside it. A word
+      page shows the Dictionary and Kanji sections.
+- [ ] Quit the app. In Finder, right-click it, choose Show Package Contents and
+      rename `Contents/Resources/dict-data/reference.db`. Open the app. Word
+      pages show your notes only, Dictionary review is not in the sidebar, and
+      Settings says the dictionary data is not installed. Quit and rename the
+      file back.
+
 ## Settings
 
 Contrast for all ten theme and appearance combinations is enforced by the

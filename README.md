@@ -28,7 +28,8 @@ Packaged app: `~/Library/Application Support/japanese-learning-app/config.json`
     { "vaultPath": "...", "grammarDataPath": "...", "port": 3456 }
 
 Dev: env vars win over the file — `VAULT_PATH`, `GRAMMAR_DATA_PATH`,
-`DB_PATH`, `PORT`, `HOST` (set `HOST=0.0.0.0` for the Tailscale phone flow).
+`DB_PATH`, `PORT`, `HOST` (set `HOST=0.0.0.0` for the Tailscale phone flow),
+`DICT_PATH`, `DICT_CHOICES_PATH`.
 Grammar data is read from `grammar-data/` in this repo (the packaged app
 carries its own copy). Set `GRAMMAR_DATA_PATH` or `grammarDataPath` only to
 point at a different folder; if that folder is missing, the app's own copy is
@@ -105,6 +106,82 @@ a grid, where the first column labels the rows and is not searched:
 
 A cell is matched mainly on its text before the first `<br>`, and `・`, `／` or
 ` / ` there separates alternatives.
+
+## Dictionary data
+
+A vocabulary word's page has two sections from the dictionary files of the
+Electronic Dictionary Research and Development Group (EDRDG). **Dictionary**
+shows the meanings, the other spellings and readings, and an example sentence.
+**Kanji** shows each kanji's meanings, readings, stroke count, grade and parts.
+When a word fits several dictionary entries, you choose one on its page. Those
+words are listed under **Dictionary review** in the sidebar.
+
+Dictionary details come from the JMdict/EDICT and KANJIDIC dictionary files and the KRADFILE and RADKFILE kanji component files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.
+(<https://www.edrdg.org/edrdg/licence.html>)
+
+Example sentences come from the Tanaka Corpus, maintained by the Tatoeba project, and are used under the Creative Commons Attribution 2.0 France licence.
+(<https://tatoeba.org/>)
+
+The SKIP codes stored with the kanji data were developed by Jack Halpern (Kanji Dictionary Publishing Society) and are used with his permission.
+(<https://www.kanji.org/>)
+
+### Build the data
+
+    npm run dict:build -- [--names] [--all-sentences] [--offline]
+
+This downloads the files from `https://www.edrdg.org/pub/Nihongo/` into
+`dict-data/downloads/` and builds `dict-data/reference.db` from them. The app
+itself never uses the network. `dict-data/` is not committed, so a new checkout
+needs this command before `npm run app:build`. A build that fails leaves the
+earlier `reference.db` as it was.
+
+- `--offline` downloads nothing and builds from the files already in
+  `dict-data/downloads/`.
+- `--names` adds the name dictionary (JMnedict).
+- `--all-sentences` keeps all the example sentences for each word, not only the
+  best few.
+
+The app does not use what `--names` and `--all-sentences` add yet. The default
+file is about 83 MB and builds in a few seconds once the downloads are in place.
+With both switches it is about 290 MB.
+
+### Refresh the data
+
+About once a month:
+
+1. `npm run dict:build`
+2. `npm run app:build`
+3. Quit the app (⌘Q; the red button only hides it) and open the new one.
+
+Settings, under **Sources**, shows the date of the data and says when it is more
+than a month old.
+
+### Where the data is read from
+
+The first of these that is set:
+
+1. `DICT_PATH`
+2. `dictPath` in `config.json`
+3. the copy inside the built app
+4. from source, `dict-data/reference.db`
+
+In the built app, if the file named by `DICT_PATH` or `dictPath` is missing or
+cannot be used, the app's own copy is used. With no usable file, word pages show
+your notes only.
+
+### Your choices
+
+The entries you choose are saved in
+`~/Library/Application Support/japanese-learning-app/dictionary-choices.json`,
+or in `data/dictionary-choices.json` when run from source with `npm run dev`.
+`DICT_CHOICES_PATH` or `dictChoicesPath` in `config.json` names another file.
+This is the one file here that a backup would want: the dictionary data can be
+built again, your choices cannot.
+
+The app reads the file once, when it starts, and rewrites the whole file at each
+save. Edit it by hand only while the app is closed, or the next save replaces
+your edit. A file the app cannot read is never overwritten: saving a choice
+fails until you repair or remove the file and restart the app.
 
 ## The window
 
