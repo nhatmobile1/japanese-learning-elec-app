@@ -1,9 +1,9 @@
 # Dictionary and kanji details on vocabulary words
 
 Date: 2026-12-30
-Status: approved by the owner on 2026-12-30. In the same message the owner asked for a way to
-review the words whose entry the app cannot identify and to match them by hand. Sections 5.1, 7.7
-and 8.7 answer that request and wait for the owner's confirmation.
+Status: approved by the owner on 2026-12-30, including the review of words whose entry the app
+cannot identify (sections 5.1, 7.7 and 8.7), which the owner asked for and then confirmed the same
+day together with the implementation plan.
 
 ## 1. Intent
 
@@ -266,8 +266,9 @@ and all whitespace removed. `上手（じょうず）` gives `上手`.
 - Written form contains a kanji: entries with a written form equal to it. When the word has a
   reading, only candidates that have that reading are kept, comparing with katakana folded to
   hiragana. If none has it, all are kept.
-- Written form has no kanji: entries with a reading equal to it. If there is none, entries with a
-  reading equal to it after folding katakana to hiragana on both sides.
+- Written form has no kanji: entries with a reading equal to it, together with entries with a
+  written form equal to it (JMdict has written forms without kanji, such as Ｔシャツ). If there is
+  none, entries with a reading equal to it after folding katakana to hiragana on both sides.
 - When some candidates match through a search-only form (tags `sK`, `sk`) and others do not, the
   search-only matches are dropped.
 
@@ -352,8 +353,10 @@ that happens to contain this one, as お引き出し contains 引き出し. In t
 9,392 vocabulary words have a line nested under one of their own.
 
 The example is the best stored link, in this order of preference: links under the word's own
-written form; links under another written form of the entry that is not search-only; links under
-one of the entry's readings, used only when the entry has no written form with kanji. A link that
+written form, when that is one of the entry's written forms; links under another written form of
+the entry that is not search-only; links under one of the entry's readings, used only when the
+entry has no written form with kanji. A kana word matched through a reading therefore starts at
+the second step: a link filed under bare kana could belong to any word read that way. A link that
 names a reading is used only when the entry has that reading, and a link that names an entry
 number only for that entry. One example is sent.
 
@@ -573,7 +576,9 @@ dictionary's English and is not filtered.
 
 The Settings panel gains a block titled "Sources", after the existing blocks:
 
-- The date of the dictionary data, as "Dictionary data from Dec 30, 2026".
+- The date of the dictionary data, as "Dictionary data from Dec 30, 2026". The date is the word
+  dictionary's own (the JMdict source date in the build record), or the build date when the
+  record has none.
 - When that date is more than 31 days old: "More than a month old. Refresh it with
   `npm run dict:build`, then rebuild the app."
 - Without a reference file: "Dictionary data is not installed. Build it with `npm run dict:build`."
@@ -671,6 +676,17 @@ Kanji …
   with "Cancel".
 - `auto` and `none`: nothing new.
 
+**Where the word is in the notes.** To choose, the owner may need to see the word in its lesson.
+Whenever the candidate rows are showing (`ambiguous`, or after "Change"), a line under the
+explanation reads "In your notes:" followed by up to three places the word appears: lessons
+newest first, then other notes, then textbook chapters. Each place is the lesson's date
+("Dec 14, 2026") or the chapter ("Genki 13"), shown as a button that opens that note in Obsidian.
+It is the same control and the same link the "Studied on" dates already use, so it opens the
+note's file and does not jump to the lesson inside it. When the word appears in more places than
+are shown, the line ends "and N more below"; every place is listed in the sections further down
+the page. Without a vault path the places are plain text. The owner asked for this link on
+2026-12-30.
+
 **Saving.** "Use this entry" and "None of these" send the choice (section 7.7). Until the answer
 comes the section's buttons are disabled. On success the section shows the new outcome from the
 answer, and the review list and its count are fetched again. The word stays open so the result can
@@ -748,7 +764,8 @@ Automated, under `npm test`, never touching the network:
   contents and order; paging; a word leaving after a choice; a word arriving after its note is
   re-indexed; empty without a reference file.
 - **The page's logic.** In `web/src/lib`, where the web tests run: the list request for the review
-  section with and without a query; navigation to and from the section.
+  section with and without a query; navigation to and from the section; the places a word appears
+  in the notes, in order and without repeats.
 - **Opening.** The configured file used when usable; the fallback used when the configured file is
   missing, unreadable or has the wrong format number; neither usable.
 - **External links.** The three new hosts allowed over `https`; look-alikes, `http` and other
