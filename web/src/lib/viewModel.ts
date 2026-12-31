@@ -258,6 +258,24 @@ export function distinctTextbook(occurrences: Entry[]): Entry[] {
   return out;
 }
 
+/** Where a word is in the notes: lessons newest first, then other notes, then textbook chapters, each place once. */
+export function notePlaces(occurrences: Entry[]): { label: string; file: string }[] {
+  const lessons = occurrences
+    .filter((e) => e.source_type === 'lesson')
+    .sort((a, b) => (a.source_ref < b.source_ref ? 1 : a.source_ref > b.source_ref ? -1 : 0));
+  const others = occurrences.filter((e) => e.source_type !== 'lesson' && !isTextbookSource(e.source_type));
+  const textbook = occurrences.filter((e) => isTextbookSource(e.source_type));
+  const seen = new Set<string>();
+  const places: { label: string; file: string }[] = [];
+  for (const { source_ref: ref, file } of [...lessons, ...others, ...textbook]) {
+    const key = JSON.stringify([file, ref]);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    places.push({ label: isIsoDate(ref) ? formatDate(ref) : sourceLabel(ref), file });
+  }
+  return places;
+}
+
 export interface MarkGroup {
   hit: boolean;
   segs: RubySegment[];

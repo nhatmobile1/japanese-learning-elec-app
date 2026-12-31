@@ -154,6 +154,16 @@ export function GuideIcon({ size }: IconProps): JSX.Element {
   );
 }
 
+/** One line settled, one still open. */
+export function ReviewIcon({ size }: IconProps): JSX.Element {
+  return (
+    <Icon size={size} grid={16}>
+      <path d="m2.5 4.6 1.4 1.4 2.5-2.8M9 4.6h4.5M9 11.4h4.5" />
+      <circle cx="4.4" cy="11.4" r="1.7" />
+    </Icon>
+  );
+}
+
 export function BookIcon({ size }: IconProps): JSX.Element {
   return (
     <Icon size={size} grid={16}>

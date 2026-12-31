@@ -1,7 +1,7 @@
 import { useState, type JSX, type ReactNode } from 'react';
 import { cleanGloss, formatDate, formatMonth, isTextbookSource, textbookTags } from '../lib/content';
 import { headword } from '../lib/furigana';
-import { distinctTextbook, foldLessons } from '../lib/viewModel';
+import { distinctTextbook, foldLessons, notePlaces } from '../lib/viewModel';
 import type { Entry } from '../types';
 import { DictionarySection } from './DictionarySection';
 import { KanjiSection } from './KanjiSection';
@@ -43,6 +43,8 @@ export default function WordDetail({
 }): JSX.Element {
   const { open, word: data, loading, error } = lib.detail;
   const [allMentions, setAllMentions] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
   if (open?.type !== 'word') {
     // Design §7.2: a search with no matches leaves a one-line hint here, never while the list loads.
     const { list } = lib;
@@ -57,6 +59,15 @@ export default function WordDetail({
 
   const w = open.word;
   const canOpen = Boolean(lib.status?.vaultPath);
+  const chooseEntry = (entry: number | null): void => {
+    if (w.normTerm === null) return;
+    setSaving(true);
+    setSaveError(false);
+    lib
+      .saveChoice(w.normTerm, entry)
+      .catch(() => setSaveError(true))
+      .finally(() => setSaving(false));
+  };
   // A term can carry its own furigana (上手（じょうず）). A short headword shows the bare term with
   // the reading beside it; a long one (a sentence) keeps the furigana as ruby.
   const { base: termBase, reading, long } = headword(w.term, w.reading, LONG_TERM);
@@ -126,7 +137,15 @@ export default function WordDetail({
       <>
         {data.reference && (
           <>
-            <DictionarySection reference={data.reference} />
+            <DictionarySection
+              reference={data.reference}
+              saving={saving}
+              saveError={saveError}
+              onChoose={chooseEntry}
+              places={notePlaces(occ)}
+              canOpen={canOpen}
+              onOpenNote={onOpenNote}
+            />
             <KanjiSection kanji={data.reference.kanji} />
           </>
         )}

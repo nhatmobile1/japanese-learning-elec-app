@@ -75,3 +75,9 @@ test('two anchors on one page are different items; the same anchor is the same i
   expect(current(navReducer(s, { type: 'select', open: at(2) })).open).toEqual(at(2));
   expect(navReducer(s, { type: 'select', open: at(1) })).toBe(s);
 });
+test('the review section has no sort, opens nothing by itself and is left with Back', () => {
+  expect(allowedSorts('review')).toEqual([]);
+  const s = navReducer(initialNav, { type: 'section', section: 'review' });
+  expect(current(s)).toMatchObject({ section: 'review', sort: 'recent', open: null });
+  expect(current(navReducer(s, { type: 'back' })).section).toBe('all');
+});

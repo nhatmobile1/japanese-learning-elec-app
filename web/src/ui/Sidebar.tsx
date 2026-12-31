@@ -1,7 +1,7 @@
 import type { JSX, RefObject } from 'react';
 import type { Section } from '../lib/nav';
 import type { Status } from '../types';
-import { AllIcon, BookIcon, GearIcon, GrammarIcon, GuideIcon, SentenceIcon, VocabIcon } from './Icons';
+import { AllIcon, BookIcon, GearIcon, GrammarIcon, GuideIcon, ReviewIcon, SentenceIcon, VocabIcon } from './Icons';
 import type { Library } from './useLibrary';
 
 const ICON_SIZE = 15;
@@ -21,10 +21,12 @@ const LIBRARY: { section: Section; label: string; Icon: Item['Icon']; count: (s:
 ];
 
 const GUIDE_LABEL = 'Grammar guide';
+const REVIEW_LABEL = 'Dictionary review';
 
 /** The sidebar label for a section (also the toolbar title). */
 export function sectionLabel(section: Section): string {
   if (section === 'guide') return GUIDE_LABEL;
+  if (section === 'review') return REVIEW_LABEL;
   if (section.startsWith('tb:')) return section.slice(3);
   return LIBRARY.find((i) => i.section === section)?.label ?? '';
 }
@@ -74,6 +76,10 @@ export default function Sidebar({
     count: t.count,
   }));
   const reference: Item[] = [{ section: 'guide', label: GUIDE_LABEL, Icon: GuideIcon, count: lib.guideCount }];
+  // Only while words wait, or while it is the open section, so it stays put as the last word is settled.
+  if ((lib.reviewCount ?? 0) > 0 || lib.loc.section === 'review') {
+    reference.push({ section: 'review', label: REVIEW_LABEL, Icon: ReviewIcon, count: lib.reviewCount });
+  }
 
   return (
     <nav className="sidebar" aria-label="Library">

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
-import { browseSentences, browseWords, grammarPointApi, grammarPointsApi, searchApi, statusApi, wordApi } from '../api';
+import {
+  browseSentences,
+  browseWords,
+  grammarPointApi,
+  grammarPointsApi,
+  reviewApi,
+  saveChoiceApi,
+  searchApi,
+  statusApi,
+  wordApi,
+} from '../api';
 import { createLatest, STALE } from '../lib/latest';
 import { appendPage } from '../lib/pages';
 import { canBack, canForward, current, initialNav, navReducer, type Location, type NavAction } from '../lib/nav';
@@ -33,6 +43,10 @@ export interface Library {
   status: Status | null;
   /** Total number of grammar points (Grammar guide), null until loaded. */
   guideCount: number | null;
+  /** Number of words waiting for a dictionary choice, null until loaded. */
+  reviewCount: number | null;
+  /** Saves which dictionary entry a word is (null: none of them); rejects when it could not be saved. */
+  saveChoice: (normTerm: string, entry: number | null) => Promise<void>;
   list: {
     groups: ListGroup[];
     rows: ListRow[];
@@ -94,6 +108,8 @@ function buildGroups(req: ListRequest, data: ListData | null, points: GrammarPoi
     case 'words':
       if (!data) return [];
       return req.sort === 'chapter' ? groupByChapter(data.words, req.textbook) : oneGroup(data.words.map(wordRow));
+    case 'review':
+      return data ? oneGroup(data.words.map(wordRow)) : [];
     case 'sentences':
       return data ? groupByMonth(data.sentences) : [];
   }
@@ -117,15 +133,21 @@ function buildCount(req: ListRequest, data: ListData | null, points: GrammarPoin
       return data ? `${num(data.words.length)} found` : '';
     case 'words':
       return data ? `${num(data.total)} words` : '';
+    case 'review':
+      return data ? (data.total === 1 ? '1 word' : `${num(data.total)} words`) : '';
     case 'sentences':
       return data ? `${num(data.total)} sentences` : '';
   }
 }
 
-/** Fetch one page of a paged request (`words` or `sentences`). */
+/** Fetch one page of a paged request (`words`, `review` or `sentences`). */
 async function fetchPage(req: ListRequest, page: number, signal: AbortSignal): Promise<Partial<ListData>> {
   if (req.type === 'words') {
     const r = await browseWords(req.kind, req.sort, page, signal, req.textbook);
+    return { words: r.results, total: r.total };
+  }
+  if (req.type === 'review') {
+    const r = await reviewApi(page, signal);
     return { words: r.results, total: r.total };
   }
   const r = await browseSentences(page, signal);
@@ -188,6 +210,30 @@ export function useLibrary(): Library {
     if (inGuide) loadPoints();
   }, [inGuide, loadPoints]);
 
+  // ---- Words waiting for a dictionary choice: their number is fetched on mount, each time the review ----
+  // section is entered, after each saved choice, and when the window gains focus (closing it only hides it).
+  const inReview = loc.section === 'review';
+  const [reviewCount, setReviewCount] = useState<number | null>(null);
+  const [latestReview] = useState(createLatest);
+  const loadReviewCount = useCallback(() => {
+    latestReview(reviewApi(0)).then(
+      (r) => {
+        if (r !== STALE) setReviewCount(r.total);
+      },
+      () => {
+        /* the sidebar keeps the number it has */
+      },
+    );
+  }, [latestReview]);
+  useEffect(() => {
+    loadReviewCount();
+    window.addEventListener('focus', loadReviewCount);
+    return () => window.removeEventListener('focus', loadReviewCount);
+  }, [loadReviewCount]);
+  useEffect(() => {
+    if (inReview) loadReviewCount();
+  }, [inReview, loadReviewCount]);
+
   const categories = useMemo(
     () => (points ? [...new Set(points.flatMap((p) => p.categories))].sort((a, b) => a.localeCompare(b)) : []),
     [points],
@@ -200,6 +246,9 @@ export function useLibrary(): Library {
   const [loadingMore, setLoadingMore] = useState(false);
   const moreCtrl = useRef<AbortController | null>(null);
   const listGen = useRef(0);
+  const [choicesSaved, setChoicesSaved] = useState(0);
+  /** Changes when the list must be fetched again for the same request: a saved choice shortens the review list. */
+  const refetch = req.type === 'review' ? choicesSaved : 0;
 
   /** Abort a next-page load in flight; its page can no longer be appended anywhere. */
   const cancelMore = useCallback(() => {
@@ -208,7 +257,7 @@ export function useLibrary(): Library {
     setLoadingMore(false);
   }, []);
 
-  // Server-backed requests: search (debounced), words and sentences (first page).
+  // Server-backed requests: search (debounced), words, review and sentences (first page).
   useEffect(() => {
     if (req.type === 'guide') return;
     const ctrl = new AbortController();
@@ -242,7 +291,7 @@ export function useLibrary(): Library {
       if (timer !== null) clearTimeout(timer);
       cancelMore();
     };
-  }, [req, reqKey, cancelMore]);
+  }, [req, reqKey, refetch, cancelMore]);
 
   // Grammar guide: filtered locally; a new filter result auto-opens its default row.
   useEffect(() => {
@@ -259,7 +308,7 @@ export function useLibrary(): Library {
   const rows = useMemo(() => flatten(groups), [groups]);
   const count = buildCount(req, shownData, points, rows.length);
 
-  const paged = req.type === 'words' || req.type === 'sentences';
+  const paged = req.type === 'words' || req.type === 'review' || req.type === 'sentences';
   const loaded = current_ ? (req.type === 'sentences' ? current_.sentences.length : current_.words.length) : 0;
   const hasMore = paged && current_ !== null && current_.error === null && loaded < current_.total;
 
@@ -332,6 +381,19 @@ export function useLibrary(): Library {
     return () => ctrl.abort();
   }, [detailKey, targetWord, targetSlug, latest]);
 
+  const saveChoice = useCallback(
+    async (normTerm: string, entry: number | null): Promise<void> => {
+      const reference = await saveChoiceApi(normTerm, entry);
+      // The answer may come after another word was opened: only this word's own data takes it.
+      setDetailData((d) =>
+        d?.word && d.word.word?.norm_term === normTerm ? { ...d, word: { ...d.word, reference } } : d,
+      );
+      loadReviewCount();
+      setChoicesSaved((n) => n + 1);
+    },
+    [loadReviewCount],
+  );
+
   // Data for any other key is never shown, so a key change clears word/point immediately.
   const detailCurrent = detailData && detailData.key === detailKey ? detailData : null;
   const fetchable = target !== null;
@@ -343,6 +405,8 @@ export function useLibrary(): Library {
     canForward: canForward(nav),
     status,
     guideCount: points ? points.length : null,
+    reviewCount,
+    saveChoice,
     list: {
       groups,
       rows,

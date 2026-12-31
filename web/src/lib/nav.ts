@@ -1,6 +1,6 @@
 import { openKey, type OpenItem } from './viewModel';
 
-export type Section = 'all' | 'vocab' | 'grammar' | 'sentence' | 'guide' | `tb:${string}`;
+export type Section = 'all' | 'vocab' | 'grammar' | 'sentence' | 'guide' | 'review' | `tb:${string}`;
 export type Sort = 'recent' | 'reading' | 'frequency' | 'chapter';
 export type Level = 'all' | 'N5' | 'N4' | 'N3' | 'N2' | 'lessons';
 

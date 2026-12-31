@@ -5,6 +5,7 @@ import type {
   GrammarPointSummary,
   SearchResultWord,
   Status,
+  WordReference,
   WordResponse,
 } from './types';
 
@@ -61,6 +62,24 @@ export async function browseSentences(
   const res = await fetch(`/api/browse?kind=sentence&page=${page}`, { signal });
   if (!res.ok) throw new Error(`browse failed: ${res.status}`);
   return (await res.json()) as BrowsePage<Entry>;
+}
+
+/** The words that fit several dictionary entries and wait for the owner's choice. */
+export async function reviewApi(page: number, signal?: AbortSignal): Promise<BrowsePage<SearchResultWord>> {
+  const res = await fetch(`/api/dictionary-review?page=${page}`, { signal });
+  if (!res.ok) throw new Error(`dictionary review failed: ${res.status}`);
+  return (await res.json()) as BrowsePage<SearchResultWord>;
+}
+
+/** Saves which dictionary entry a word is, null for none of them; answers with what the word page now shows. */
+export async function saveChoiceApi(normTerm: string, entry: number | null): Promise<WordReference> {
+  const res = await fetch(`/api/word/${encodeURIComponent(normTerm)}/dictionary-choice`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ entry }),
+  });
+  if (!res.ok) throw new Error(`saving the choice failed: ${res.status}`);
+  return (await res.json()) as WordReference;
 }
 
 export async function grammarPointsApi(signal?: AbortSignal): Promise<GrammarPointSummary[]> {

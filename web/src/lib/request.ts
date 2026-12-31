@@ -5,6 +5,7 @@ export type ListRequest =
   | { type: 'search'; q: string; kind: 'all' | 'vocab' | 'grammar' | 'sentence'; textbook: string | null }
   | { type: 'words'; kind: 'all' | 'vocab' | 'grammar'; sort: Sort; textbook: string | null }
   | { type: 'sentences' }
+  | { type: 'review' }
   | { type: 'guide'; q: string; level: Level; category: string | null };
 
 export function listRequest(loc: Location): ListRequest {
@@ -12,6 +13,7 @@ export function listRequest(loc: Location): ListRequest {
   const { section } = loc;
   if (section === 'guide') return { type: 'guide', q, level: loc.level, category: loc.category };
   if (section === 'sentence') return q ? { type: 'search', q, kind: 'sentence', textbook: null } : { type: 'sentences' };
+  if (section === 'review') return q ? { type: 'search', q, kind: 'vocab', textbook: null } : { type: 'review' };
   const textbook = section.startsWith('tb:') ? section.slice(3) : null;
   const kind: 'all' | 'vocab' | 'grammar' = textbook !== null ? 'vocab' : (section as 'all' | 'vocab' | 'grammar');
   return q ? { type: 'search', q, kind, textbook } : { type: 'words', kind, sort: loc.sort, textbook };

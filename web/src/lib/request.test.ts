@@ -11,6 +11,10 @@ test('browse and search map to the server kinds', () => {
   expect(listRequest(loc({ section: 'tb:Genki', query: 'rain' }))).toEqual({ type: 'search', q: 'rain', kind: 'vocab', textbook: 'Genki' });
   expect(listRequest(loc({ section: 'guide', query: 'te', level: 'N5' }))).toEqual({ type: 'guide', q: 'te', level: 'N5', category: null });
 });
+test('the review section lists the waiting words; a query there searches the vocabulary', () => {
+  expect(listRequest(loc({ section: 'review' }))).toEqual({ type: 'review' });
+  expect(listRequest(loc({ section: 'review', query: ' rain ' }))).toEqual({ type: 'search', q: 'rain', kind: 'vocab', textbook: null });
+});
 test('filterPoints: level, lessons, category and query over title + description, case-insensitive', () => {
   const pts = [
     { slug: 'a', title: 'て Form', description: 'Links actions', categories: ['Verb Form'], source: 'tofugu', jlptLevel: 'N5' },

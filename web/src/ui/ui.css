@@ -308,9 +308,14 @@ button {
 /* ===== Focus rings ===== */
 
 /* Design §10: 3px, accent at 55% (--focus is that mix, strengthened to 3:1 on every pane). */
-:is(button, a[href], summary, input, select):focus-visible {
+:is(button, a[href], summary, input, select, .wd-sec h2):focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 1px;
+}
+
+/* A section heading fills its row edge to edge, so its ring stands clear of the text. */
+.wd-sec h2:focus-visible {
+  outline-offset: 4px;
 }
 
 /* ===== Motion ===== */
@@ -911,7 +916,7 @@ mark rt {
   cursor: default;
 }
 
-button.wd-date:hover {
+button.wd-date:hover:not(:disabled) {
   border-color: var(--muted);
   color: var(--ink);
 }
@@ -926,8 +931,12 @@ button.wd-date:hover {
   cursor: default;
 }
 
-.wd-more:hover {
+.wd-more:hover:not(:disabled) {
   text-decoration: underline;
+}
+
+:is(.wd-more, .wd-date):disabled {
+  color: var(--muted);
 }
 
 .wd-refs {
@@ -1043,6 +1052,76 @@ button.wd-date:hover {
   font-size: 14px;
   line-height: 1.45;
   color: var(--ink2);
+}
+
+/* Choosing between entries: a sentence, the places in the notes, then one row per entry. */
+.dx-lead {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+
+.dx-places {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 8px;
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.dx-cands {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.dx-hw {
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* The headword sits on the first line of the text; the button ends the row, on the last one,
+   or under it where the column is too narrow for both. */
+.dx-cand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+}
+
+.dx-cand-text {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.dx-foot .wd-more,
+.dx-rows .wd-more {
+  margin-top: 0;
+}
+
+.dx-cand > .wd-more,
+.dx-current {
+  flex: none;
+  align-self: flex-end;
+  margin: 0 0 2px auto;
+}
+
+.dx-current {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* In the text column of the rows above: 104px label and 14px gap. */
+.dx-foot {
+  display: flex;
+  gap: 18px;
+  margin-top: 10px;
+  padding-left: 118px;
 }
 
 .kj-char {

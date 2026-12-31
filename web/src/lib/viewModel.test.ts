@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
 import {
   defaultOpen, distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch, itemLinks,
-  markRuby, occurrenceRef, openKey, sentenceRow, sourceFile, wordRow,
+  markRuby, notePlaces, occurrenceRef, openKey, sentenceRow, sourceFile, wordRow,
 } from './viewModel';
 import { parseFurigana } from './furigana';
 
@@ -199,4 +199,16 @@ describe('vault notes', () => {
     expect(defaultOpen(groups)).toEqual(groups[0].rows[0].open);
     expect(defaultOpen([])).toBeNull();
   });
+});
+test('notePlaces: lessons newest first, then other notes, then textbook chapters; the same place once', () => {
+  const occ = (source_type: string, source_ref: string, file: string): Entry => entry({ source_type, source_ref, file });
+  expect(notePlaces([
+    occ('genki', 'Genki L13', 'Vocabulary/Genki/Genki-L13.md'), occ('lesson', '2026-11-03', 'Lessons/2026/2026-11.md'),
+    occ('grammar-note', 'Counters', 'grammar/counters.md'), occ('lesson', '2026-12-14', 'Lessons/2026/2026-12.md'),
+    occ('lesson', '2026-12-14', 'Lessons/2026/2026-12.md'),
+  ])).toEqual([
+    { label: 'Dec 14, 2026', file: 'Lessons/2026/2026-12.md' }, { label: 'Nov 3, 2026', file: 'Lessons/2026/2026-11.md' },
+    { label: 'Counters', file: 'grammar/counters.md' }, { label: 'Genki 13', file: 'Vocabulary/Genki/Genki-L13.md' },
+  ]);
+  expect(notePlaces([])).toEqual([]);
 });
