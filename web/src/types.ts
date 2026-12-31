@@ -37,6 +37,24 @@ export interface Entry {
   parent?: { id: number; raw: string; source_ref: string } | null;
 }
 
+/** What the API sends about a word from the dictionary reference file; repeats `src/dict/types.ts` by hand. */
+export interface RefSense { pos: string[]; glosses: string[]; field: string[]; misc: string[]; dial: string[]; notes: string[] }
+export interface RefForm { text: string; info: string[] }
+export interface RefEntry {
+  seq: number; common: boolean; senses: RefSense[];
+  alsoWritten: RefForm[]; alsoRead: RefForm[];
+  /** True when the word has no reading of its own among the entry's: the page labels the row "Reading". */
+  readingsAreAll: boolean;
+  /** Set only for an entry found through a shortened form. */
+  spelling: { form: string; reading: string | null } | null;
+  example: { ja: string; en: string } | null;
+}
+export interface RefCandidate { seq: number; headword: string; reading: string | null; common: boolean; pos: string[]; senses: string[][]; senseCount: number }
+export interface RefKanji { literal: string; meanings: string[]; kun: string[]; on: string[]; strokes: number | null; grade: number | null; parts: string[] }
+export type Outcome = 'none' | 'auto' | 'ambiguous' | 'chosen' | 'dismissed';
+export interface WordReference { match: Outcome; dictionary: RefEntry | null; candidates: RefCandidate[]; kanji: RefKanji[] }
+export interface ReferenceInfo { builtAt: string; dataDate: string; sources: { name: string; date: string | null; records: number }[]; names: boolean; allSentences: boolean }
+
 export interface WordResponse {
   word: {
     norm_term: string;
@@ -51,6 +69,7 @@ export interface WordResponse {
   occurrences: Entry[];
   mentions: Entry[];
   grammarRefs?: { slug: string; title: string; jlptLevel: string | null }[];
+  reference?: WordReference | null;
 }
 
 export interface BrowsePage<T> {
@@ -103,4 +122,5 @@ export interface Status {
   counts: { vocab: number; grammar: number; sentence: number };
   textbooks: { name: string; count: number }[];
   vaultPath: string | null;
+  reference?: ReferenceInfo | null;
 }
