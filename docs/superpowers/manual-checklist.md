@@ -148,7 +148,8 @@ scratch line to a lesson's Vocabulary block, delete the line afterwards.
 - [ ] With Appearance Light, open a noun, a verb, a する-verb, a kana word and
       a phrase from your vocabulary. Each shows the Dictionary and Kanji
       sections that apply (a kana word has no Kanji section), and nothing is
-      cut off. A する-verb's tag line starts with the dictionary spelling and
+      cut off. For a する-verb the dictionary lists without する (the app found it
+      by taking する off), the tag line starts with the dictionary spelling and
       reading.
 - [ ] Set Appearance to Dark and open the same five words. All text in both
       sections reads comfortably.
@@ -183,8 +184,10 @@ scratch line to a lesson's Vocabulary block, delete the line afterwards.
       review count rises without a reload.
 - [ ] Quit (⌘Q) and reopen the app, then open a word you chose an entry for.
       The choice is still there.
-- [ ] Run `npm run dict:build` and `npm run app:build`, open the new app and
-      open the same word. The choice is still there.
+- [ ] Quit the app (⌘Q) first: while the old copy is open, opening the new one
+      only brings the old window forward. Run `npm run dict:build` and
+      `npm run app:build`, open the new app and open the same word. The choice
+      is still there.
 - [ ] Quit the installed app (⌘Q), since it uses the same port, and run
       `npm run dev`. Open http://localhost:5173 and choose an entry for a
       waiting word. It saves, with no "Couldn't save your choice." line.

@@ -480,6 +480,11 @@ Until now the server has only answered reads. This is its first write, so it is 
   (`HOST=0.0.0.0`), another device can read as it can today but cannot save a choice, and a
   device reaching a configured address by some other name cannot either. Choices are made on
   this Mac.
+- The request must come from this Mac: the other end of the connection is a loopback address or
+  one of this Mac's own addresses (403 otherwise). The two header checks stop web pages; this one
+  stops a program on another device that writes its own `Host` header. It was added after the final
+  review showed a hand-made request passing the header checks when the server is bound to every
+  address. A device that reaches a configured address by that address is refused as well.
 - The word must have a `words` row of kind `vocab` (404 otherwise).
 - A reference file must be open and the word's candidate set must have two or more members (409
   otherwise).

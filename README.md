@@ -183,6 +183,10 @@ save. Edit it by hand only while the app is closed, or the next save replaces
 your edit. A file the app cannot read is never overwritten: saving a choice
 fails until you repair or remove the file and restart the app.
 
+Choices are made on this Mac. When `HOST` opens the app to other devices
+(`HOST=0.0.0.0`), they can read it, but a save from them is refused and the page
+shows "Couldn't save your choice."
+
 ## The window
 
 A three-pane Mac window: sidebar | list | detail, with a toolbar on top.
