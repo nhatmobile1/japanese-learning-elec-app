@@ -240,7 +240,7 @@ export default function AppWindow(): JSX.Element {
     <div className={sidebar ? 'win' : 'win side-hidden'}>
       <Sidebar lib={lib} settingsOpen={settingsOpen} onSettings={toggleSettings} settingsRef={settingsButtonRef} />
       {/* Right after the sidebar in the DOM, so Tab runs Settings button → panel → toolbar. */}
-      {settingsOpen && <SettingsPanel onClose={closeSettings} />}
+      {settingsOpen && <SettingsPanel status={lib.status} onClose={closeSettings} />}
       <div className="main">
         <Toolbar
           lib={lib}

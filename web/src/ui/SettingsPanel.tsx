@@ -1,7 +1,11 @@
 import { useEffect, useRef, useSyncExternalStore, type JSX, type ReactNode } from 'react';
+import { formatDate } from '../lib/content';
+import { isStale } from '../lib/dictLabels';
 import { resolveTheme, type Prefs } from '../lib/prefs';
 import { PALETTE_IDS, PALETTES, type Theme } from '../lib/theme';
+import type { ReferenceInfo, Status } from '../types';
 import { setPref, usePrefs } from './appearance';
+import { openExternal } from './external';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
@@ -54,6 +58,54 @@ const SIZE: [Prefs['size'], string][] = [
   ['default', 'Default'],
   ['large', 'Large'],
 ];
+
+/** The acknowledgements the dictionary sources' licences require, word for word, each with its link. */
+const CREDITS: { text: string; url: string; site: string }[] = [
+  {
+    text: "Dictionary details come from the JMdict/EDICT and KANJIDIC dictionary files and the KRADFILE and RADKFILE kanji component files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.",
+    url: 'https://www.edrdg.org/edrdg/licence.html',
+    site: 'edrdg.org licence',
+  },
+  {
+    text: 'Example sentences come from the Tanaka Corpus, maintained by the Tatoeba project, and are used under the Creative Commons Attribution 2.0 France licence.',
+    url: 'https://tatoeba.org/',
+    site: 'tatoeba.org',
+  },
+  {
+    text: 'The SKIP codes stored with the kanji data were developed by Jack Halpern (Kanji Dictionary Publishing Society) and are used with his permission.',
+    url: 'https://www.kanji.org/',
+    site: 'kanji.org',
+  },
+];
+
+/** Where the dictionary data comes from and how old it is (design §8.5). */
+function Sources({ reference: r }: { reference: ReferenceInfo | null }): JSX.Element {
+  if (!r) {
+    return (
+      <p>
+        Dictionary data is not installed. Build it with <code>npm run dict:build</code>.
+      </p>
+    );
+  }
+  return (
+    <>
+      <p>Dictionary data from {formatDate(r.dataDate)}</p>
+      {isStale(r.dataDate, new Date()) && (
+        <p>
+          More than a month old. Refresh it with <code>npm run dict:build</code>, then rebuild the app.
+        </p>
+      )}
+      {CREDITS.map((c) => (
+        <div key={c.url}>
+          <p>{c.text}</p>
+          <button type="button" className="source-link" onClick={() => openExternal(c.url)}>
+            {c.site}
+          </button>
+        </div>
+      ))}
+    </>
+  );
+}
 
 function Group({ id, label, className, children }: { id: string; label: string; className: string; children: ReactNode }): JSX.Element {
   return (
@@ -113,7 +165,7 @@ function FontPick<K extends 'headword' | 'japanese'>({
 }
 
 /** The non-modal Settings popover (design §7.5): every choice applies at once through setPref. */
-export default function SettingsPanel(p: { onClose: () => void }): JSX.Element {
+export default function SettingsPanel(p: { status: Status | null; onClose: () => void }): JSX.Element {
   const prefs = usePrefs();
   const theme = useTheme(prefs.appearance);
   const ref = useRef<HTMLDivElement>(null);
@@ -178,6 +230,13 @@ export default function SettingsPanel(p: { onClose: () => void }): JSX.Element {
       <Group id="set-h-size" label="Text size" className="seg">
         <Segmented pref="size" value={prefs.size} options={SIZE} />
       </Group>
+
+      {/* Nothing until the status has loaded: "not installed" would be a guess before then. */}
+      {p.status && (
+        <Group id="set-h-sources" label="Sources" className="sources">
+          <Sources reference={p.status.reference ?? null} />
+        </Group>
+      )}
     </div>
   );
 }

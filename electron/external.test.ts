@@ -10,6 +10,11 @@ test.each([
   ['https://jisho.org:8443/x', false], ['https://user:pw@jisho.org/x', false], ['https://jisho.org\\@evil.com/', false],
   ['obsidian://open/../x', false], ['obsidian://open/evil?x', false], ['obsidian://user@open?vault=a', false],
   ['obsidian://open:80?vault=a', false],
+  ['https://www.edrdg.org/edrdg/licence.html', true], ['https://tatoeba.org/', true], ['https://www.kanji.org/', true],
+  ['http://www.edrdg.org/edrdg/licence.html', false], ['https://edrdg.org.evil.com/', false], ['https://www.edrdg.org.evil.com/', false],
+  ['http://tatoeba.org/', false], ['https://tatoeba.org.evil.com/', false], ['https://evil.com/tatoeba.org', false],
+  ['http://www.kanji.org/', false], ['https://www.kanji.org.evil.com/', false], ['https://www.kanji.org:8443/', false],
+  ['https://user:pw@tatoeba.org/', false], ['https://www.edrdg.org\\@evil.com/', false],
 ])('%s → %s', (url, ok) => {
   expect(isAllowedExternal(url)).toBe(ok);
   expect(safeExternalUrl(url) !== null).toBe(ok);

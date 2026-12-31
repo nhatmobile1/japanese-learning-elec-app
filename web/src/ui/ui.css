@@ -1309,7 +1309,8 @@ h4.ga-h.sub {
   font-weight: 700;
 }
 
-.ga-body code {
+.ga-body code,
+.sources code {
   font: 0.95em ui-monospace, Menlo, var(--ja);
 }
 
@@ -1581,4 +1582,37 @@ h4.ga-h.sub {
 
 .fp[aria-pressed='true'] .fp-name {
   font-weight: 700;
+}
+
+/* Sources: the age of the dictionary data, then each acknowledgement with its link under it. */
+.sources {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+
+.sources p {
+  margin: 0;
+}
+
+.sources > div {
+  margin-top: 8px;
+}
+
+/* A command reads as one piece, so it moves to the next line whole. */
+.sources code {
+  white-space: nowrap;
+}
+
+.source-link {
+  /* Room for the focus ring under the paragraph above. */
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+}
+
+.source-link:hover {
+  text-decoration: underline;
 }

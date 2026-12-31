@@ -1,7 +1,10 @@
+/** Jisho, and the sites the dictionary acknowledgements in Settings link to. Matched exactly. */
+const WEB_HOSTS = new Set(['jisho.org', 'www.edrdg.org', 'tatoeba.org', 'www.kanji.org']);
+
 /**
- * The only two kinds of link the UI may open outside the app, normalised: the string handed
- * back is the one to open, so the checked string is the opened string. Null when not allowed.
- * Called from the main process.
+ * The only links the UI may open outside the app (https pages on the listed hosts, and
+ * obsidian://open), normalised: the string handed back is the one to open, so the checked
+ * string is the opened string. Null when not allowed. Called from the main process.
  */
 export function safeExternalUrl(url: string): string | null {
   // WHATWG reads "\" as "/" in https URLs; refuse it rather than reason about the rewrite.
@@ -13,7 +16,7 @@ export function safeExternalUrl(url: string): string | null {
     return null;
   }
   if (u.username || u.password || u.port) return null;
-  if (u.protocol === 'https:' && u.hostname === 'jisho.org') return u.href;
+  if (u.protocol === 'https:' && WEB_HOSTS.has(u.hostname)) return u.href;
   if (u.protocol === 'obsidian:' && u.hostname === 'open' && u.pathname === '') return u.href;
   return null;
 }
