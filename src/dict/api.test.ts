@@ -8,6 +8,7 @@ import { createApp, type AppOptions } from '../app.js';
 import { openDb } from '../db.js';
 import { indexVault, reindexFile } from '../indexer.js';
 import { normalizeTerm } from '../lib/japanese.js';
+import { listenWithRetry } from '../listen.js';
 import { ChoiceStore } from './choices.js';
 import { openReference, type Reference } from './reference.js';
 import type { ReferenceInfo, WordReference } from './types.js';
@@ -65,15 +66,16 @@ async function get(term: string): Promise<WordReference | null> {
   return ((await res.json()) as { reference: WordReference | null }).reference;
 }
 
-function putRaw(term: string, body: string, headers: Record<string, string> = {}) {
-  return app.request(wordPath(term) + '/dictionary-choice', {
-    method: 'PUT',
-    headers: { 'Content-Type': 'application/json', ...headers },
-    body,
-  });
+/** The env `@hono/node-server` gives a request whose connection comes from `remoteAddress`. */
+const peer = (remoteAddress: string) => ({ incoming: { socket: { remoteAddress } } });
+
+function putRaw(term: string, body: string, headers: Record<string, string> = {}, env: object | undefined = peer('127.0.0.1')) {
+  const init = { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers }, body };
+  return app.request(wordPath(term) + '/dictionary-choice', init, env);
 }
 
-const put = (term: string, body: unknown, headers?: Record<string, string>) => putRaw(term, JSON.stringify(body), headers);
+const put = (term: string, body: unknown, headers?: Record<string, string>, env?: object) =>
+  putRaw(term, JSON.stringify(body), headers, env);
 
 const review = async (q = '') => (await (await app.request('/api/dictionary-review' + q)).json()) as ReviewPage;
 
@@ -151,6 +153,7 @@ describe('the dictionary API', () => {
     expect((await put('辛い', { entry: 1000060 }, { Origin: 'https://evil.example' })).status).toBe(403);
     expect((await put('辛い', { entry: 1000060 }, { Host: 'evil.example:3456', Origin: 'http://evil.example:3456' })).status).toBe(403);
     expect((await put('辛い', { entry: 1000060 }, { Origin: 'null' })).status).toBe(403);
+    expect((await put('辛い', { entry: 1000060 }, { Host: 'localhost:3456', Origin: 'http://localhost:9999' })).status).toBe(403);
     expect(choices.get('辛い')).toBeUndefined();
     expect((await put('辛い', { entry: 1000060 }, { Host: 'localhost:5173', Origin: 'http://localhost:5173' })).status).toBe(200);
     expect((await put('辛い', { entry: 1000060 }, { Host: '[::1]:3456', Origin: 'http://[::1]:3456' })).status).toBe(200);
@@ -187,11 +190,74 @@ describe('the dictionary API, each from a fresh start', () => {
   });
 
   test('a save that fails, or has nowhere to go, is answered with 500', async () => {
-    fs.mkdirSync(choicesFile); // the file cannot be renamed over a folder
-    expect((await put('かみ', { entry: 1000030 })).status).toBe(500);
-    expect(await get('かみ')).toMatchObject({ match: 'ambiguous' });
-    app = createApp(db, { reference });
-    expect((await put('かみ', { entry: 1000030 })).status).toBe(500);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      fs.mkdirSync(choicesFile); // the file cannot be renamed over a folder
+      const failed = await put('かみ', { entry: 1000030 });
+      expect(failed.status).toBe(500);
+      // The reason names the file, so it goes to the log and not to the page.
+      expect(await failed.json()).toEqual({ error: 'choice not saved' });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn.mock.calls[0][0]).toMatch(/^\[server\] dictionary choice not saved: .*EISDIR/);
+      expect(await get('かみ')).toMatchObject({ match: 'ambiguous' });
+      app = createApp(db, { reference });
+      expect((await put('かみ', { entry: 1000030 })).status).toBe(500);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test('a save from another device is refused, whatever its Host header says', async () => {
+    app = createApp(db, { reference, choices, host: '0.0.0.0' });
+    const save = (env: object) => put('かみ', { entry: 1000030 }, { Host: 'localhost:3456' }, env);
+    choices.set('辛い', 1000060);
+    const before = fs.readFileSync(choicesFile, 'utf8');
+    const refused = await save(peer('192.168.1.20'));
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toEqual({ error: 'forbidden' });
+    expect(fs.readFileSync(choicesFile, 'utf8')).toBe(before);
+    expect((await save(peer('127.0.0.1'))).status).toBe(200);
+  });
+
+  test('a save whose sender is not known is refused', async () => {
+    const init = { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"entry":1000030}' };
+    expect((await app.request(wordPath('かみ') + '/dictionary-choice', init)).status).toBe(403);
+    expect((await put('かみ', { entry: 1000030 }, {}, { incoming: { socket: {} } })).status).toBe(403);
+    expect(choices.get('かみ')).toBeUndefined();
+  });
+
+  test('a save over a real connection from this machine is accepted', async () => {
+    const { port, server } = await listenWithRetry(app.fetch, '127.0.0.1', 0, 1);
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}${wordPath('かみ')}/dictionary-choice`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: '{"entry":1000030}',
+      });
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ match: 'chosen', dictionary: { seq: 1000030 } });
+      expect(choices.get('かみ')).toBe(1000030);
+    } finally {
+      server.close();
+    }
+  });
+
+  test('dictionary data that cannot be read leaves the notes of a word, and is warned about once', async () => {
+    const broken = new Proxy({}, { get: () => () => { throw new Error('page damaged'); } }) as Reference;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      app = createApp(db, { reference: broken, choices });
+      for (let i = 0; i < 2; i++) {
+        const res = await app.request(wordPath('引き出し'));
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as { reference: unknown; occurrences: unknown[] };
+        expect(body.reference).toBeNull();
+        expect(body.occurrences).toHaveLength(1);
+      }
+      expect(warn.mock.calls).toEqual([
+        ['[server] dictionary data could not be read (page damaged): word pages show notes only'],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   test('the configured bind address is allowed as a host, and no other address is', async () => {

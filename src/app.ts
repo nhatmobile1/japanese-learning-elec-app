@@ -12,6 +12,7 @@ import { titleMatchesTerm } from './grammar/match.js';
 import { textbookOf } from './lib/textbook.js';
 import { mergeNoteHits } from './notes/merge.js';
 import type { NoteStore } from './notes/store.js';
+import { isThisMachine } from './peer.js';
 
 export interface AppOptions {
   grammarDataPath?: string | null;
@@ -171,6 +172,14 @@ function isOwnRequest(req: HonoRequest, bindHost: string): boolean {
   }
 }
 
+/**
+ * The address at the other end of the connection. `@hono/node-server` puts Node's own request in the
+ * env; without one the sender is not known.
+ */
+function peerAddress(env: unknown): string | undefined {
+  return (env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined)?.incoming?.socket?.remoteAddress;
+}
+
 /** The `entry` of a body that is exactly `{ entry }`; undefined for any other body. */
 function entryOf(body: unknown): unknown {
   if (typeof body !== 'object' || body === null || Object.keys(body).join() !== 'entry') return undefined;
@@ -188,6 +197,21 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
     if (!opts.reference || word?.kind !== 'vocab') return null;
     const choice = opts.choices?.get(word.norm_term);
     return wordReference(opts.reference, word, choice, hasOwnExample(occurrences, mentions));
+  }
+
+  let warnedUnreadable = false;
+
+  /** As `referenceFor`, but a fault in the reference file gives null: it never takes the notes down with it. */
+  function readableReferenceFor(notes: ReturnType<typeof wordNotes>): WordReference | null {
+    try {
+      return referenceFor(notes);
+    } catch (err) {
+      if (!warnedUnreadable) {
+        console.warn(`[server] dictionary data could not be read (${(err as Error).message}): word pages show notes only`);
+      }
+      warnedUnreadable = true;
+      return null;
+    }
   }
 
   app.get('/api/search', (c) => {
@@ -218,11 +242,14 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       .filter((p) => titleMatchesTerm(p.title, normTerm))
       .map((p) => ({ slug: p.slug, title: p.title, jlptLevel: p.jlpt_level }));
 
-    return c.json({ word, occurrences, mentions, grammarRefs, reference: referenceFor(notes) });
+    return c.json({ word, occurrences, mentions, grammarRefs, reference: readableReferenceFor(notes) });
   });
 
   app.put('/api/word/:normTerm/dictionary-choice', async (c) => {
-    if (!isOwnRequest(c.req, opts.host ?? '127.0.0.1')) return c.json({ error: 'forbidden' }, 403);
+    // The headers stop web pages; the address stops a program on another device, which writes its own headers.
+    if (!isOwnRequest(c.req, opts.host ?? '127.0.0.1') || !isThisMachine(peerAddress(c.env))) {
+      return c.json({ error: 'forbidden' }, 403);
+    }
 
     const normTerm = c.req.param('normTerm');
     const word = db
@@ -242,7 +269,8 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
     try {
       opts.choices.set(normTerm, entry as number | null);
     } catch (err) {
-      return c.json({ error: `choice not saved: ${(err as Error).message}` }, 500);
+      console.warn('[server] dictionary choice not saved: ' + (err as Error).message);
+      return c.json({ error: 'choice not saved' }, 500);
     }
     return c.json(referenceFor(wordNotes(db, normTerm)));
   });
