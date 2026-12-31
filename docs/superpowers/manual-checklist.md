@@ -284,6 +284,15 @@ Put the mouse aside for this group.
 
 ---
 
+## Wide windows, kanji words and forms
+
+- [ ] Open a verb written with kanji. Make the window full screen on a wide display, then drag it narrower down to the smallest it goes. The page goes from three columns to two to one, and at no width is anything cut off, overlapping or scrolling sideways. Repeat with the sidebar hidden (⌃⌘S).
+- [ ] At a width that shows two or three columns, step through the list with ↓. The first line of every page starts at the same place, also on a grammar note and while a page loads.
+- [ ] Repeat the first item with Text size Small and with Large.
+- [ ] Tab through a word page that shows three columns. The order is Dictionary, Forms, Kanji, then your notes.
+
+---
+
 ## Known and deliberately left
 
 - 64 words (mostly Genki, e.g. 無理, 有名) still show their reading in

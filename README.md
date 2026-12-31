@@ -198,6 +198,10 @@ kana and English. The toolbar has hide/show sidebar, Back/Forward, and Look up
 on Jisho / Open in Obsidian for the open word. Every toolbar item is also in
 the menu bar.
 
+A word's page uses one, two or three columns by the width of the detail pane:
+the dictionary, the kanji and your notes side by side in a wide window, one
+column in a narrow one. Hiding the sidebar gives the pane more room.
+
 | Key | Action |
 |---|---|
 | ↑ / ↓ | move the selection, from the search field or the list |

@@ -1,6 +1,7 @@
-import { useState, type JSX, type ReactNode } from 'react';
+import { Fragment, useState, type JSX, type ReactNode } from 'react';
 import { cleanGloss, formatDate, formatMonth, isTextbookSource, textbookTags } from '../lib/content';
 import { headword } from '../lib/furigana';
+import { pageGroups, type PageGroup, type SectionKey } from '../lib/pageLayout';
 import { distinctTextbook, foldLessons, notePlaces } from '../lib/viewModel';
 import type { Entry } from '../types';
 import { DictionarySection } from './DictionarySection';
@@ -117,10 +118,9 @@ export default function WordDetail({
     </header>
   );
 
-  let body: ReactNode = null;
-  if (error) {
-    body = <p className="wd-error">{error}</p>;
-  } else if (!loading && data) {
+  let groups: PageGroup[] = [];
+  const sections: Partial<Record<SectionKey, ReactNode>> = {};
+  if (!error && !loading && data) {
     const occ = data.occurrences;
     const textbook = distinctTextbook(occ);
     const lessonOcc = occ.filter((e) => e.source_type === 'lesson').sort(byDateDesc);
@@ -133,22 +133,24 @@ export default function WordDetail({
     const shownMentions = allMentions ? mentions : mentions.slice(0, MENTIONS_SHOWN);
     const refs = data.grammarRefs ?? [];
 
-    body = (
+    if (data.reference) {
+      if (data.reference.match !== 'none') {
+        sections.dictionary = (
+          <DictionarySection
+            reference={data.reference}
+            saving={saving}
+            saveError={saveError}
+            onChoose={chooseEntry}
+            places={notePlaces(occ)}
+            canOpen={canOpen}
+            onOpenNote={onOpenNote}
+          />
+        );
+      }
+      sections.kanji = <KanjiSection kanji={data.reference.kanji} />;
+    }
+    sections.notes = (
       <>
-        {data.reference && (
-          <>
-            <DictionarySection
-              reference={data.reference}
-              saving={saving}
-              saveError={saveError}
-              onChoose={chooseEntry}
-              places={notePlaces(occ)}
-              canOpen={canOpen}
-              onOpenNote={onOpenNote}
-            />
-            <KanjiSection kanji={data.reference.kanji} />
-          </>
-        )}
         {textbook.length > 0 && (
           <Section title="Textbook" count={textbook.length}>
             <ol className="occ">
@@ -226,12 +228,30 @@ export default function WordDetail({
         )}
       </>
     );
+    groups = pageGroups({
+      dictionary: sections.dictionary !== undefined,
+      forms: false,
+      kanji: (data.reference?.kanji.length ?? 0) > 0,
+      notes: [textbook, plain, notes, mentions, refs].some((list) => list.length > 0),
+    });
   }
 
   return (
-    <div className="detail-in">
-      {header}
-      {body}
+    <div className="detail-in wd-page">
+      <div className="wd-cols" data-groups={groups.length}>
+        {header}
+        {error ? (
+          <p className="wd-error">{error}</p>
+        ) : (
+          groups.map((g, i) => (
+            <div key={g.key} className="wd-group" data-slot={i + 1}>
+              {g.sections.map((s) => (
+                <Fragment key={s}>{sections[s]}</Fragment>
+              ))}
+            </div>
+          ))
+        )}
+      </div>
     </div>
   );
 }
