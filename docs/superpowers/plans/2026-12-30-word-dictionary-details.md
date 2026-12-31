@@ -61,6 +61,13 @@ below, this list is the record; the spec was corrected in the same pass and is t
 - **Task 14, Step 4.** The review list holds 52 words, not about 51 (spec 7.2 has the measured numbers).
 - **Commit trailers.** A commit made by a subagent carries the trailer of the model that wrote it;
   the Fable line in Global Constraints applies to the controller's own commits.
+- **Final review.** One fix wave followed the whole-branch review. The save route also requires
+  the other end of the connection to be this Mac (`src/peer.ts`; spec 7.7). The word's own reading
+  is found by exact text, then with katakana folded (spec 7.3). `Reference.links` orders best
+  first across every stored group (spec 7.4). A failed save logs its reason and answers
+  `{ error: 'choice not saved' }`. A read error in a reference file that opened gives the word
+  page `reference: null` and one warning (spec 7.1). The save-error line sits under the
+  explanation line, and each "Use this entry" button is named by headword and reading (spec 8.7).
 
 ## Review Focus
 

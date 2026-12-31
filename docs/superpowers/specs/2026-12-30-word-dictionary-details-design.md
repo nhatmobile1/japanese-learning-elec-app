@@ -267,6 +267,11 @@ With no usable file the server runs without one: every reference result is empty
 behaves as it does today. Because a fallback can be older than the file the owner meant to use,
 Settings always shows the date of the data in use (section 8.5).
 
+A file that opened can still fail on a later read (a damaged page, a stored row that cannot be
+unpacked). That costs the word page its dictionary details and nothing else: the server logs one
+warning and sends the word's notes with an empty reference result. This was added after the final
+review.
+
 ### 7.2 Finding the entry for a word
 
 Inputs are the word's term, reading and meaning from the `words` table.
@@ -348,6 +353,12 @@ whitespace rule above were added, gave 5,176 and 51.)
 - **Also read**: the entry's readings other than the word's own, leaving out search-only readings
   and readings that do not apply to the word's written form. Each carries its information codes.
   When the word's reading matches none of the entry's readings, every reading appears here.
+  The word's reading is looked for by exact text first and then with katakana folded to hiragana,
+  because the notes index keeps every reading in hiragana. A reading found only by its fold is
+  still listed here, so a kanji word the dictionary reads in katakana shows that katakana reading
+  under "Also read": it is the one place the dictionary's spelling of the reading appears. The
+  fold was added after the final review; before it, 56 of the owner's words were treated as having
+  no reading of their own.
 - **Dictionary spelling**: for an entry found through a shortened form, the matched form and its
   reading. When the shortened word was matched through a reading there is no separate reading to
   give, and the form is sent alone.
@@ -374,7 +385,9 @@ the entry that is not search-only; links under one of the entry's readings, used
 entry has no written form with kanji. A kana word matched through a reading therefore starts at
 the second step: a link filed under bare kana could belong to any word read that way. A link that
 names a reading is used only when the entry has that reading, and a link that names an entry
-number only for that entry. One example is sent.
+number only for that entry. One example is sent. Among the usable links under one headword the
+best is taken whichever group of headword, reading and entry number it was stored in: a sentence
+checked by a person first, then the shorter sentence, then the order of the source file.
 
 The example must agree with what section 7.3 sends, so that a sentence never illustrates a reading
 or a meaning the page has left out. In the second step a written form is skipped when the word's
@@ -724,11 +737,12 @@ comes the section's buttons are disabled. On success the section shows the new o
 answer, and the review list and its count are fetched again. The word stays open so the result can
 be checked and changed; its row leaves the review list, which then has no selected row, as today
 when the open item is not among the rows. On failure the section shows one line, "Couldn't save
-your choice.", and nothing else changes.
+your choice.", under the explanation line, and nothing else changes.
 
 The four buttons use the look of the existing "Show all N" control. Each "Use this entry" button
-has an accessible name that includes its candidate's headword, so they can be told apart without
-sight. Candidate headwords and readings carry `lang="ja"`.
+has an accessible name that includes its candidate's headword and reading, so two candidates
+written the same can be told apart without sight; its description is the candidate's first
+meaning. Candidate headwords and readings carry `lang="ja"`.
 
 ## 9. Licence
 
