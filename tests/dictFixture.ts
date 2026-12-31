@@ -291,6 +291,22 @@ $ 辛 7
 辛
 `;
 
+export const EXAMPLES_TEXT = `A: きれいなタオルは引き出しにありますよ。\tThe clean towels are in the drawer.#ID=100001_200001
+B: 奇麗{きれいな} タオル は 引き出し~ に 有る{あります} よ
+A: 彼は引き出しを開けた。\tHe opened the drawer.#ID=100002_200002
+B: 彼(かれ)[01] は 引き出し を 開ける{開けた}
+A: 引き出しの中に紙があります。\tThere is paper in the drawer.#ID=100003_200003
+B: 引き出し の 中(なか) に 紙(かみ)~ が 有る{あります}
+A: 引き出しに鍵をかけた。\tI locked the drawer.#ID=100004_200004
+B: 引き出し に 鍵 を 掛ける{かけた}
+A: 髪を切りたい。\tI want to cut my hair.#ID=100005_200005
+B: 髪(かみ) を 切る{切り} たい
+A: テレビを見ます。\tI watch television.#ID=100006_200006
+B: テレビ(#1000100) を 見る{見ます}
+A: このカレーは辛い。\tThis curry is spicy.#ID=100007_200007
+B: 此の{この} カレー は 辛い(からい)
+`;
+
 let eucJpBytes: Map<string, number[]> | null = null;
 
 /** The inverse of the EUC-JP decoder, for writing test sources: Node has no EUC-JP encoder. */
