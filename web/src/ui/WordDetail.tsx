@@ -3,6 +3,8 @@ import { cleanGloss, formatDate, formatMonth, isTextbookSource, textbookTags } f
 import { headword } from '../lib/furigana';
 import { distinctTextbook, foldLessons } from '../lib/viewModel';
 import type { Entry } from '../types';
+import { DictionarySection } from './DictionarySection';
+import { KanjiSection } from './KanjiSection';
 import { Occurrence } from './Occurrence';
 import { Ruby } from './Ruby';
 import type { Library } from './useLibrary';
@@ -122,6 +124,12 @@ export default function WordDetail({
 
     body = (
       <>
+        {data.reference && (
+          <>
+            <DictionarySection reference={data.reference} />
+            <KanjiSection kanji={data.reference.kanji} />
+          </>
+        )}
         {textbook.length > 0 && (
           <Section title="Textbook" count={textbook.length}>
             <ol className="occ">
