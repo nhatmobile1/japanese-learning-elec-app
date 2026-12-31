@@ -1,4 +1,4 @@
-import { Fragment, useLayoutEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
+import { Fragment, useId, useLayoutEffect, useRef, useState, type JSX, type ReactNode, type RefObject } from 'react';
 import { formLabel, posLabels, senseTags } from '../lib/dictLabels';
 import type { RefCandidate, RefEntry, RefForm, RefSense, WordReference } from '../types';
 import { JapaneseRuns } from './Ruby';
@@ -229,9 +229,15 @@ function CandidateRow({
   const { headword, reading, common, pos, senses, senseCount } = candidate;
   const labels = tagText(pos, common);
   const more = senseCount - senses.length;
+  // The button is named by its own words, the headword and the reading, each read in its own language.
+  const id = useId();
+  const buttonId = `${id}-use`;
+  const headwordId = `${id}-headword`;
+  const readingId = `${id}-reading`;
+  const meaningId = `${id}-meaning`;
   return (
     <li className="occ-row dx-row">
-      <div className="dx-hw" lang="ja">
+      <div id={headwordId} className="dx-hw" lang="ja">
         {headword}
       </div>
       <div className="occ-body dx-cand">
@@ -239,7 +245,7 @@ function CandidateRow({
           {(reading || labels) && (
             <p className="dx-small">
               {reading && (
-                <span className="dx-spelling" lang="ja">
+                <span id={readingId} className="dx-spelling" lang="ja">
                   {reading}
                 </span>
               )}
@@ -248,7 +254,7 @@ function CandidateRow({
             </p>
           )}
           {senses.map((glosses, i) => (
-            <p key={i} className="dx-gloss">
+            <p key={i} id={i === 0 ? meaningId : undefined} className="dx-gloss">
               <JapaneseRuns text={glosses.join('; ')} />
             </p>
           ))}
@@ -258,9 +264,11 @@ function CandidateRow({
           <span className="dx-current">Current choice</span>
         ) : (
           <button
+            id={buttonId}
             type="button"
             className="wd-more"
-            aria-label={`Use this entry: ${headword}`}
+            aria-labelledby={[buttonId, headwordId, ...(reading ? [readingId] : [])].join(' ')}
+            aria-describedby={senses.length > 0 ? meaningId : undefined}
             disabled={saving}
             onClick={(e) => onUse(e.currentTarget)}
           >
@@ -303,6 +311,11 @@ function Candidates({
   return (
     <>
       <p className="dx-lead">Your note fits more than one dictionary word. Choose the one you mean.</p>
+      {tried && saveError && (
+        <p className="dx-lead" role="alert">
+          Couldn't save your choice.
+        </p>
+      )}
       {children}
       <ul className="occ dx-cands">
         {shown.map((c) => (
@@ -330,11 +343,6 @@ function Candidates({
           </button>
         )}
       </div>
-      {tried && saveError && (
-        <p className="dx-lead" role="alert">
-          Couldn't save your choice.
-        </p>
-      )}
     </>
   );
 }
