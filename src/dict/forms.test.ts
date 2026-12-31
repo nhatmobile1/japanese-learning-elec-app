@@ -136,13 +136,24 @@ test('the words next to those exclusions keep their tables', () => {
 
 describe('wordForms', () => {
   const input = (over: Partial<FormsInput>): FormsInput =>
-    ({ noted: over.form ?? '', shortened: false, form: '', reading: null, senses: [], ...over });
+    ({ noted: over.form ?? '', shortened: false, form: '', reading: null, senses: [], suruEntries: [], ...over });
   const plain = (over: Partial<FormsInput>) => wordForms(input(over))?.[0].affirmative.text;
 
   test('a noun noted with する or します is a する-verb', () => {
     const suru = wordForms(input({ noted: '勉強する', shortened: true, form: '勉強', reading: 'べんきょう', senses: [['n', 'vs', 'vt']] }));
     expect(suru).toEqual(conjugate('vs-i', '勉強する', null));
     expect(wordForms(input({ noted: '勉強します', shortened: true, form: '勉強', senses: [['n', 'vs', 'vt']] }))).toEqual(suru);
+  });
+  test('a します note gets no table when the する verb has its own entry that is not a plain する-verb', () => {
+    const noted = (suruEntries: string[][]) =>
+      plain({ noted: '供します', shortened: true, form: '供', senses: [['n', 'vs']], suruEntries });
+    expect(noted([['vs-s', 'vt']])).toBeUndefined();
+    expect(noted([['vs-c']])).toBeUndefined();
+    expect(noted([['exp']])).toBeUndefined();
+    expect(noted([['vs-i'], ['vs-s']])).toBeUndefined();
+    expect(noted([['vi', 'vs-i', 'vt']])).toBe('供する');
+    expect(noted([])).toBe('供する');
+    expect(wordForms(input({ noted: '供します', shortened: true, form: '供', suruEntries: [['vs-s']], senses: [['n', 'vs']] }))).toBeNull();
   });
   test('the same noun noted without する gets no table', () =>
     expect(wordForms(input({ form: '勉強', senses: [['n', 'vs', 'vt']] }))).toBeNull());

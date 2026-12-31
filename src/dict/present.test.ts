@@ -140,6 +140,34 @@ describe('the forms', () => {
   });
 });
 
+describe('a noun noted with します', () => {
+  const form = (text: string) => ({ text, info: [], pri: [] });
+  const entry = (seq: number, written: string, read: string, pos: string[]): DictEntry => ({
+    seq, kanji: [form(written)], readings: [{ ...form(read), restr: [], noKanji: false }],
+    senses: [{ pos, stagk: [], stagr: [], gloss: [{ text: 'x' }], field: [], misc: [], dial: [], info: [], xref: [], ant: [], lsource: [] }],
+  });
+  /** 供 has a する verb of its own, filed as special; 愛用 has none. */
+  const entries = [
+    entry(9000001, '供', 'きょう', ['n', 'vs']),
+    entry(9000002, '供する', 'きょうする', ['vs-s', 'vt']),
+    entry(9000003, '愛用', 'あいよう', ['n', 'vs']),
+  ];
+  const stub = {
+    seqsByText: (text: string, kind: string) =>
+      entries.filter((e) => (kind === 'k' ? e.kanji : e.readings).some((f) => f.text === text)).map((e) => e.seq),
+    entry: (seq: number) => entries.find((e) => e.seq === seq) ?? null,
+    links: () => [],
+  } as unknown as Reference;
+  const payload = (term: string) => entryPayload(stub, matchWord(stub, { term, reading: null, gloss: 'x' }), false)!;
+
+  test('gets no table when that verb has its own entry that is not a plain する-verb', () => {
+    expect(payload('供します')).toMatchObject({ seq: 9000001, spelling: { form: '供', reading: 'きょう' }, forms: null });
+  });
+  test('gets the する table when there is no such entry', () => {
+    expect(payload('愛用します').forms![0].affirmative.text).toBe('愛用する');
+  });
+});
+
 describe('the example', () => {
   test('comes from the own written form, then from another one', () => {
     const drawer = { ja: 'きれいなタオルは引き出しにありますよ。', en: 'The clean towels are in the drawer.' };

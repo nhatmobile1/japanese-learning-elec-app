@@ -244,15 +244,21 @@ export interface FormsInput {
   reading: string | null;
   /** The word-type codes of each sense the page shows, in order. */
   senses: string[][];
+  /** The word-type codes of each dictionary entry spelled `${form}する`, all its senses together. Empty when there is none. */
+  suruEntries: string[][];
 }
 
 const isFormsClass = (code: string): code is FormsClass => (FORMS_CLASSES as readonly string[]).includes(code);
 
 /** The table of one of the owner's words, or null when it gets none. */
-export function wordForms({ noted, shortened, form, reading, senses }: FormsInput): RefFormRow[] | null {
+export function wordForms({ noted, shortened, form, reading, senses, suruEntries }: FormsInput): RefFormRow[] | null {
   if (senses.length === 0) return null;
   // A noun noted with する is a する-verb, whatever the entry's senses say it is.
-  if (shortened && /(する|します)$/.test(noted)) return conjugate('vs-i', `${form}する`, null);
+  if (shortened && /(する|します)$/.test(noted)) {
+    // 供します is 供する, which has its own entry as a special verb: 供できる would be wrong.
+    const special = suruEntries.some((pos) => pos.includes('vs-s') || pos.includes('vs-c') || !pos.includes('vs-i'));
+    return special ? null : conjugate('vs-i', `${form}する`, null);
+  }
   // 愛す and 達す are filed under an ordinary class they only partly follow.
   if (senses.some((pos) => pos.includes('vs-c'))) return null;
   // Only the first sense counts: まだ is a な-adjective in its fifth, and まだに is not a word.

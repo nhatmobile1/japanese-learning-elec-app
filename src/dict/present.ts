@@ -92,6 +92,16 @@ function formsReading(entry: DictEntry, { written, reading }: Own): string | nul
   return reading ?? entry.readings.find((r) => appliesTo(r, written))?.text ?? null;
 }
 
+/** For a noun noted with する: the word-type codes of each entry that is itself spelled with する. */
+function suruEntries(ref: Reference, m: MatchResult, form: string): string[][] {
+  if (!m.shortened || !/(する|します)$/.test(m.written)) return [];
+  const text = `${form}する`;
+  return [...new Set([...ref.seqsByText(text, 'k'), ...ref.seqsByText(text, 'r')])]
+    .map((seq) => ref.entry(seq))
+    .filter((entry) => entry !== null)
+    .map((entry) => entry.senses.flatMap((s) => s.pos));
+}
+
 export function entryPayload(ref: Reference, m: MatchResult, withExample: boolean): RefEntry | null {
   if (!m.entry || !m.matched) return null;
   const { entry } = m;
@@ -117,6 +127,7 @@ export function entryPayload(ref: Reference, m: MatchResult, withExample: boolea
       form: m.matched.form,
       reading: formsReading(entry, own),
       senses: senses.map((s) => s.pos),
+      suruEntries: suruEntries(ref, m, m.matched.form),
     }),
   };
 }
