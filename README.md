@@ -118,6 +118,9 @@ words are listed under **Dictionary review** in the sidebar.
 
 Under each kanji the page also lists your other vocabulary words written with
 it, most studied first. Press one to open it.
+A verb or adjective that has a dictionary entry also gets a **Forms** table of
+its conjugations, worked out by rule from the entry's word type. A few verbs
+have a row that is well formed but that people do not say.
 
 Dictionary details come from the JMdict/EDICT and KANJIDIC dictionary files and the KRADFILE and RADKFILE kanji component files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.
 (<https://www.edrdg.org/edrdg/licence.html>)

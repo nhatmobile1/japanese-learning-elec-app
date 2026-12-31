@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { ALL_LABELS, formLabel, gradeLabel, isStale, kunParts, posLabels, ROMAJI_DENY, senseTags } from './dictLabels';
+import { ALL_LABELS, FORM_COLUMN_LABELS, FORM_ROW_LABELS, formLabel, gradeLabel, isStale, kunParts, posLabels, ROMAJI_DENY, senseTags } from './dictLabels';
 
 describe('dictionary labels', () => {
   test('word types', () => {
@@ -38,6 +38,15 @@ describe('dictionary labels', () => {
   test('no label contains romaji', () => {
     for (const label of ALL_LABELS) for (const bad of ROMAJI_DENY) expect(label.toLowerCase()).not.toContain(bad);
     expect(ROMAJI_DENY).toEqual(['godan', 'ichidan', 'nidan', 'yodan', 'futsuumeishi', 'keiyoushi', 'keiyodoshi', 'fukushi', 'rentaishi', 'kandoushi', 'jisho', 'ateji', 'gikun', 'jukujikun', 'yojijukugo', '-ben']);
+  });
+  test('names the rows and columns of the forms table', () => {
+    expect(FORM_ROW_LABELS).toEqual({
+      plain: 'Plain', polite: 'Polite', past: 'Past', te: 'て-form', potential: 'Potential', passive: 'Passive',
+      causative: 'Causative', 'causative-passive': 'Causative-passive', volitional: 'Volitional', ba: 'ば-form',
+      nara: 'なら', imperative: 'Imperative', adverb: 'Adverb',
+    });
+    expect(FORM_COLUMN_LABELS).toEqual({ affirmative: 'Affirmative', negative: 'Negative' });
+    expect(ALL_LABELS).toEqual(expect.arrayContaining([...Object.values(FORM_ROW_LABELS), ...Object.values(FORM_COLUMN_LABELS)]));
   });
   test('the deny list is held against the labels of every table', () =>
     expect(ALL_LABELS).toEqual(expect.arrayContaining(

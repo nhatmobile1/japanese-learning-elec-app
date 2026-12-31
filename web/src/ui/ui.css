@@ -1287,6 +1287,58 @@ button.wd-date:hover:not(:disabled) {
   color: var(--ink2);
 }
 
+/* The forms of a verb or adjective: only the row headings keep to one line. */
+.fm-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.fm-table tbody tr {
+  border-top: 1px solid var(--line2);
+}
+
+.fm-table :is(th, td) {
+  padding: 5px 12px 5px 0;
+  text-align: left;
+  vertical-align: baseline;
+}
+
+.fm-table :is(th, td):last-child {
+  padding-right: 0;
+}
+
+.fm-table th {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.fm-table th[scope='row'] {
+  white-space: nowrap;
+}
+
+.fm-table td {
+  font-size: 15px;
+  color: var(--ink);
+}
+
+.fm-reading {
+  margin-left: 6px;
+  font-size: 12px;
+  color: var(--ink2);
+}
+
+.fm-table:not(.fm-all) .fm-extra {
+  display: none;
+}
+
+/* Three columns: the whole table, and no button (design §6.5). */
+@container style(--cols: 3) {
+  .fm-table:not(.fm-all) .fm-extra { display: table-row; }
+  .fm-more { display: none; }
+}
+
 /* ===== Detail pane: grammar guide article (Task 13) ===== */
 
 h1.ga-title {

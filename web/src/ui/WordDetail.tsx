@@ -5,6 +5,7 @@ import { pageGroups, type PageGroup, type SectionKey } from '../lib/pageLayout';
 import { distinctTextbook, foldLessons, notePlaces } from '../lib/viewModel';
 import type { Entry } from '../types';
 import { DictionarySection } from './DictionarySection';
+import { FormsSection } from './FormsSection';
 import { KanjiSection } from './KanjiSection';
 import { Occurrence } from './Occurrence';
 import { Ruby } from './Ruby';
@@ -147,6 +148,8 @@ export default function WordDetail({
           />
         );
       }
+      const forms = data.reference.dictionary?.forms;
+      if (forms) sections.forms = <FormsSection forms={forms} />;
       sections.kanji = (
         <KanjiSection kanji={data.reference.kanji} onOpen={(open) => lib.dispatch({ type: 'link', open })} />
       );
@@ -232,7 +235,7 @@ export default function WordDetail({
     );
     groups = pageGroups({
       dictionary: sections.dictionary !== undefined,
-      forms: false,
+      forms: sections.forms !== undefined,
       kanji: (data.reference?.kanji.length ?? 0) > 0,
       notes: [textbook, plain, notes, mentions, refs].some((list) => list.length > 0),
     });

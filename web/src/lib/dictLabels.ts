@@ -1,4 +1,4 @@
-import type { RefSense } from '../types';
+import type { FormRowKey, RefSense } from '../types';
 
 /** Plain labels for the dictionary's tag codes. A code in no table here has no label and is not shown. */
 const WORD_TYPES: Record<string, string> = {
@@ -58,6 +58,15 @@ const FORMS: [label: string, codes: string[]][] = [
   ['irregular', ['iK', 'ik', 'io']],
 ];
 
+/** The rows of the forms table. */
+export const FORM_ROW_LABELS: Record<FormRowKey, string> = {
+  plain: 'Plain', polite: 'Polite', past: 'Past', te: 'て-form', potential: 'Potential', passive: 'Passive',
+  causative: 'Causative', 'causative-passive': 'Causative-passive', volitional: 'Volitional', ba: 'ば-form',
+  nara: 'なら', imperative: 'Imperative', adverb: 'Adverb',
+};
+
+export const FORM_COLUMN_LABELS = { affirmative: 'Affirmative', negative: 'Negative' };
+
 /** The dictionary has one `v5` code per verb ending; all of them are u-verbs. */
 const U_VERB = 'u-verb';
 
@@ -115,4 +124,6 @@ export const ALL_LABELS: string[] = [
   U_VERB,
   ...FORMS.map(([label]) => label),
   ...Array.from({ length: 10 }, (_, i) => gradeLabel(i + 1)).flatMap((label) => label ?? []),
+  ...Object.values(FORM_ROW_LABELS),
+  ...Object.values(FORM_COLUMN_LABELS),
 ];

@@ -291,6 +291,9 @@ Put the mouse aside for this group.
 - [ ] Repeat the first item with Text size Small and with Large.
 - [ ] Tab through a word page that shows three columns. The order is Dictionary, Forms, Kanji, then your notes.
 - [ ] Under a kanji, "Your words with …" lists other words of yours written with that kanji. Press one: its page opens with its textbook tag, lesson count and dates, and Back (⌘[) returns. A list longer than five has "Show all N".
+- [ ] Open a verb, an い-adjective, a な-adjective and a noun you noted with する. Each has a Forms table and its forms are right. A noun, an adverb and a word waiting for a dictionary choice have none.
+- [ ] In one or two columns a verb's table shows five rows and "Show all 11". In three columns it shows whole, with no button.
+- [ ] With VoiceOver on, move through a Forms table. Each cell is read with its row and column heading.
 
 ---
 

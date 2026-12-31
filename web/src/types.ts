@@ -48,7 +48,11 @@ export interface RefEntry {
   /** Set only for an entry found through a shortened form. */
   spelling: { form: string; reading: string | null } | null;
   example: { ja: string; en: string } | null;
+  forms: RefFormRow[] | null;
 }
+export type FormRowKey = 'plain' | 'polite' | 'past' | 'te' | 'potential' | 'passive' | 'causative' | 'causative-passive' | 'volitional' | 'ba' | 'nara' | 'imperative' | 'adverb';
+export interface RefFormCell { text: string; reading: string | null }
+export interface RefFormRow { row: FormRowKey; affirmative: RefFormCell; negative: RefFormCell | null }
 export interface RefCandidate { seq: number; headword: string; reading: string | null; common: boolean; pos: string[]; senses: string[][]; senseCount: number }
 export interface RefKanji { literal: string; meanings: string[]; kun: string[]; on: string[]; strokes: number | null; grade: number | null; parts: string[]; words: SearchResultWord[] }
 export type Outcome = 'none' | 'auto' | 'ambiguous' | 'chosen' | 'dismissed';
