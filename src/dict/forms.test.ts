@@ -113,5 +113,23 @@ describe('no table', () => {
     ['v5r-i', '有る', 'ある'], ['v5r-i', '在る', 'ある'], ['v5r-i', 'つつある'],
     ['v5k-s', 'ゆく'], ['v5k-s', 'もってゆく'],
     ['adj-i', '食いつきがいい'], ['adj-i', '仲のいい'], ['adj-i', 'どうでもいい'], ['adj-i', 'それはいい'],
+    // 行く words the dictionary files under plain v5k: 行いた would be wrong.
+    ['v5k', '置きに行く'], ['v5k', 'おきにいく'], ['v5k', 'はかが行く'], ['v5k', 'はかがゆく'], ['v5k', '征く'], ['v5k', '往く'], ['v5k', '逝く'], ['v5k', 'ゆく'],
+    // v5u-s is only the 問う kind, in kanji: たまう, たもう and たゆとう do not follow it.
+    ['v5u-s', '与えたまう'], ['v5u-s', '与え給う'], ['v5u-s', '給う'], ['v5u-s', '賜う'], ['v5u-s', 'たもう'], ['v5u-s', '揺蕩う'], ['v5u-s', '猶予う'], ['v5u-s', 'たゆとう'], ['v5u-s', 'とう'], ['v5u-s', 'こう'],
+    // のたもう is a sound-changed のたまう.
+    ['v5u', 'のたもう'],
   ])('%s %s', (cls, form, reading) => expect(conjugate(cls, form, reading ?? null)).toBeNull());
+});
+
+test('the words next to those exclusions keep their tables', () => {
+  expect(conjugate('v5u-s', '請う', null)![3]).toEqual({ row: 'te', affirmative: { text: '請うて', reading: null }, negative: { text: '請わなくて', reading: null } });
+  expect(conjugate('v5u-s', '罪に問う', null)![2].affirmative.text).toBe('罪に問うた');
+  for (const form of ['訪う', '乞う', '恋う']) expect(conjugate('v5u-s', form, null)).toHaveLength(11);
+  expect(conjugate('v5k', '聞く', null)![2].affirmative.text).toBe('聞いた');
+  expect(conjugate('v5k', 'きく', null)![2].affirmative.text).toBe('きいた');
+  expect(conjugate('v5k-s', '置いて行く', null)![2].affirmative.text).toBe('置いて行った');
+  expect(conjugate('v5k-s', 'いく', null)![2].affirmative.text).toBe('いった');
+  expect(conjugate('v5u', 'おもう', null)![2].affirmative.text).toBe('おもった');
+  expect(conjugate('v5u', 'のたまう', null)![2].affirmative.text).toBe('のたまった');
 });

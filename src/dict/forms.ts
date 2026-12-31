@@ -186,6 +186,12 @@ function fits(cls: FormsClass, form: string): boolean {
   if (cls === 'v5r-i') return form === 'ある' || form.endsWith('がある');
   if (!form.endsWith(ENDINGS[cls])) return false;
   if (cls === 'v5k-s') return !form.endsWith('ゆく');
+  // 行く words filed under plain v5k would get 行いた for 行った.
+  if (cls === 'v5k') return !/(行く|往く|逝く|征く|いく|ゆく)$/.test(form);
+  // たまう, たもう and たゆとう are filed under v5u-s but do not conjugate as 問う does.
+  if (cls === 'v5u-s') return /(問う|訪う|請う|乞う|恋う)$/.test(form);
+  // のたもう is a sound-changed のたまう: たもわない is not a word.
+  if (cls === 'v5u') return !form.endsWith('たもう');
   // 食いつきがいい is an いい-adjective filed under the wrong class.
   if (cls === 'adj-i') return !/[がのもは]いい$/.test(form);
   return true;
