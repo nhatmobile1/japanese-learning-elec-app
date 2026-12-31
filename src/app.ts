@@ -1,6 +1,11 @@
-import { Hono } from 'hono';
+import { Hono, type HonoRequest } from 'hono';
 import type { DatabaseSync } from 'node:sqlite';
+import type { ChoiceStore } from './dict/choices.js';
+import { matchWord } from './dict/match.js';
+import { hasOwnExample, wordReference } from './dict/present.js';
 import type { Reference } from './dict/reference.js';
+import { ReviewIndex } from './dict/review.js';
+import type { WordReference } from './dict/types.js';
 import { search, textbookWords } from './search.js';
 import { loadGrammarContent, SLUG_RE } from './grammar/load.js';
 import { titleMatchesTerm } from './grammar/match.js';
@@ -13,6 +18,9 @@ export interface AppOptions {
   vaultPath?: string | null;
   notes?: NoteStore | null;
   reference?: Reference | null;
+  choices?: ChoiceStore | null;
+  /** The configured bind address, allowed as a host for writes beside the local ones. */
+  host?: string;
 }
 
 const ENTRY_COLUMNS =
@@ -97,8 +105,88 @@ function textbookCounts(db: DatabaseSync): { name: string; count: number }[] {
     .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 }
 
+/** Clamped so page * PAGE_SIZE stays a safe SQLite integer (bounded OFFSET). */
+function pageNumber(value: string | undefined): number {
+  return Math.min(1_000_000, Math.max(0, Math.trunc(Number(value) || 0)));
+}
+
+/** What the notes hold about a word: its lines, and the other lines that mention it. */
+function wordNotes(db: DatabaseSync, normTerm: string) {
+  const word = db.prepare('SELECT * FROM words WHERE norm_term = ?').get(normTerm) as unknown as WordRow | undefined;
+  const parents = db
+    .prepare(
+      `SELECT ${ENTRY_COLUMNS} FROM entries WHERE norm_term = ? AND parent_id IS NULL
+       ORDER BY source_type, source_ref DESC`,
+    )
+    .all(normTerm) as { id: number }[];
+  // Nested lines (an example phrase under a vocab bullet) are searchable too,
+  // so they must resolve here; each carries its parent line for context.
+  const nested = db
+    .prepare(
+      `SELECT ${NESTED_COLUMNS}, p.id AS parent_row_id, p.raw AS parent_raw, p.source_ref AS parent_source_ref
+       FROM entries e JOIN entries p ON p.id = e.parent_id
+       WHERE e.norm_term = ? ORDER BY e.source_type, e.source_ref DESC`,
+    )
+    .all(normTerm) as (Record<string, unknown> & {
+      parent_row_id: number; parent_raw: string; parent_source_ref: string;
+    })[];
+
+  const childStmt = db.prepare(
+    `SELECT ${ENTRY_COLUMNS} FROM entries WHERE parent_id = ? ORDER BY line`,
+  );
+  const occurrences = [
+    ...parents.map((p) => ({ ...p, children: childStmt.all(p.id), parent: null })),
+    ...nested.map(({ parent_row_id, parent_raw, parent_source_ref, ...e }) => ({
+      ...e,
+      children: [],
+      parent: { id: parent_row_id, raw: parent_raw, source_ref: parent_source_ref },
+    })),
+  ];
+  const mentions = db
+    .prepare(
+      `SELECT ${ENTRY_COLUMNS} FROM entries
+       WHERE raw_f LIKE ? ESCAPE '\\' AND (norm_term IS NULL OR norm_term != ?)
+       ORDER BY source_ref DESC LIMIT 100`,
+    )
+    .all(`%${normTerm.replace(/[\\%_]/g, (ch) => '\\' + ch)}%`, normTerm) as { kind: string; parent_id: number | null }[];
+  return { word: word ?? null, occurrences, mentions };
+}
+
+/**
+ * True when a write comes from the app's own page. The host check stops a site whose name was
+ * pointed at this machine; the origin check stops any other site's page.
+ */
+function isOwnRequest(req: HonoRequest, bindHost: string): boolean {
+  const host = (req.header('host') ?? new URL(req.url).host).toLowerCase();
+  const machine = host.replace(/:\d+$/, '');
+  if (!['localhost', '127.0.0.1', '[::1]', bindHost.toLowerCase()].includes(machine)) return false;
+  const origin = req.header('origin');
+  if (origin === undefined) return true;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+
+/** The `entry` of a body that is exactly `{ entry }`; undefined for any other body. */
+function entryOf(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null || Object.keys(body).join() !== 'entry') return undefined;
+  return (body as { entry: unknown }).entry;
+}
+
 export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
   const app = new Hono();
+  const reviewIndex = opts.reference
+    ? new ReviewIndex(db, opts.reference, opts.choices ?? null, WORD_SORTS.recent)
+    : null;
+
+  /** The dictionary details of a word; null for a word that is not vocabulary, or without a reference file. */
+  function referenceFor({ word, occurrences, mentions }: ReturnType<typeof wordNotes>): WordReference | null {
+    if (!opts.reference || word?.kind !== 'vocab') return null;
+    const choice = opts.choices?.get(word.norm_term);
+    return wordReference(opts.reference, word, choice, hasOwnExample(occurrences, mentions));
+  }
 
   app.get('/api/search', (c) => {
     const q = c.req.query('q')?.trim() ?? '';
@@ -115,46 +203,11 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
 
   app.get('/api/word/:normTerm', (c) => {
     const normTerm = c.req.param('normTerm');
-    const word = db.prepare('SELECT * FROM words WHERE norm_term = ?').get(normTerm);
-    const parents = db
-      .prepare(
-        `SELECT ${ENTRY_COLUMNS} FROM entries WHERE norm_term = ? AND parent_id IS NULL
-         ORDER BY source_type, source_ref DESC`,
-      )
-      .all(normTerm) as { id: number }[];
-    // Nested lines (an example phrase under a vocab bullet) are searchable too,
-    // so they must resolve here; each carries its parent line for context.
-    const nested = db
-      .prepare(
-        `SELECT ${NESTED_COLUMNS}, p.id AS parent_row_id, p.raw AS parent_raw, p.source_ref AS parent_source_ref
-         FROM entries e JOIN entries p ON p.id = e.parent_id
-         WHERE e.norm_term = ? ORDER BY e.source_type, e.source_ref DESC`,
-      )
-      .all(normTerm) as (Record<string, unknown> & {
-        parent_row_id: number; parent_raw: string; parent_source_ref: string;
-      })[];
-    if (!word && parents.length === 0 && nested.length === 0) {
+    const notes = wordNotes(db, normTerm);
+    const { word, occurrences, mentions } = notes;
+    if (!word && occurrences.length === 0) {
       return c.json({ error: 'not found' }, 404);
     }
-
-    const childStmt = db.prepare(
-      `SELECT ${ENTRY_COLUMNS} FROM entries WHERE parent_id = ? ORDER BY line`,
-    );
-    const occurrences = [
-      ...parents.map((p) => ({ ...p, children: childStmt.all(p.id), parent: null })),
-      ...nested.map(({ parent_row_id, parent_raw, parent_source_ref, ...e }) => ({
-        ...e,
-        children: [],
-        parent: { id: parent_row_id, raw: parent_raw, source_ref: parent_source_ref },
-      })),
-    ];
-    const mentions = db
-      .prepare(
-        `SELECT ${ENTRY_COLUMNS} FROM entries
-         WHERE raw_f LIKE ? ESCAPE '\\' AND (norm_term IS NULL OR norm_term != ?)
-         ORDER BY source_ref DESC LIMIT 100`,
-      )
-      .all(`%${normTerm.replace(/[\\%_]/g, (ch) => '\\' + ch)}%`, normTerm);
 
     const allPoints = db
       .prepare('SELECT slug, title, jlpt_level FROM grammar_points')
@@ -163,14 +216,50 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       .filter((p) => titleMatchesTerm(p.title, normTerm))
       .map((p) => ({ slug: p.slug, title: p.title, jlptLevel: p.jlpt_level }));
 
-    return c.json({ word: word ?? null, occurrences, mentions, grammarRefs });
+    return c.json({ word, occurrences, mentions, grammarRefs, reference: referenceFor(notes) });
+  });
+
+  app.put('/api/word/:normTerm/dictionary-choice', async (c) => {
+    if (!isOwnRequest(c.req, opts.host ?? '127.0.0.1')) return c.json({ error: 'forbidden' }, 403);
+
+    const normTerm = c.req.param('normTerm');
+    const word = db
+      .prepare("SELECT * FROM words WHERE norm_term = ? AND kind = 'vocab'")
+      .get(normTerm) as unknown as WordRow | undefined;
+    if (!word) return c.json({ error: 'not found' }, 404);
+
+    const candidates = opts.reference ? matchWord(opts.reference, word).candidates : [];
+    if (candidates.length < 2) return c.json({ error: 'no choice to make' }, 409);
+
+    const entry = entryOf(await c.req.json().catch(() => undefined));
+    if (entry !== null && !candidates.some((candidate) => candidate.entry.seq === entry)) {
+      return c.json({ error: 'invalid entry' }, 400);
+    }
+
+    if (!opts.choices?.writable) return c.json({ error: 'choices cannot be saved' }, 500);
+    try {
+      opts.choices.set(normTerm, entry as number | null);
+    } catch (err) {
+      return c.json({ error: `choice not saved: ${(err as Error).message}` }, 500);
+    }
+    return c.json(referenceFor(wordNotes(db, normTerm)));
+  });
+
+  app.get('/api/dictionary-review', (c) => {
+    if (!reviewIndex) return c.json({ total: 0, page: 0, results: [] });
+    const page = pageNumber(c.req.query('page'));
+    const terms = reviewIndex.terms();
+    const wordStmt = db.prepare('SELECT * FROM words WHERE norm_term = ?');
+    const results = terms
+      .slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+      .map((term) => wordToResult(wordStmt.get(term) as unknown as WordRow));
+    return c.json({ total: terms.length, page, results });
   });
 
   app.get('/api/browse', (c) => {
     const kind = c.req.query('kind') ?? '';
     const sort = c.req.query('sort') || 'recent';
-    // Clamp so page * PAGE_SIZE stays a safe SQLite integer (bounded OFFSET).
-    const page = Math.min(1_000_000, Math.max(0, Math.trunc(Number(c.req.query('page')) || 0)));
+    const page = pageNumber(c.req.query('page'));
 
     const textbook = c.req.query('textbook') || null;
 
@@ -258,6 +347,7 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       },
       textbooks: textbookCounts(db),
       vaultPath: opts.vaultPath ?? null,
+      reference: opts.reference?.info ?? null,
     });
   });
 

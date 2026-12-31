@@ -4,6 +4,7 @@ import { serveStatic } from '@hono/node-server/serve-static';
 import { createApp } from './app.js';
 import { config } from './config.js';
 import { openDb } from './db.js';
+import { ChoiceStore } from './dict/choices.js';
 import { openReference } from './dict/reference.js';
 import { indexGrammarPoints } from './grammar/indexGrammar.js';
 import { loadGrammarPoints, resolveGrammarDataPath } from './grammar/load.js';
@@ -55,7 +56,13 @@ async function main(): Promise<void> {
     console.warn('[server] no dictionary data: word pages show notes only');
   }
 
-  const app = createApp(db, { grammarDataPath: grammarPath, vaultPath: config.vaultPath, notes, reference });
+  const choices = reference
+    ? new ChoiceStore(config.dictChoicesPath, (m) => console.warn('[server] ' + m))
+    : null;
+
+  const app = createApp(db, {
+    grammarDataPath: grammarPath, vaultPath: config.vaultPath, notes, reference, choices, host: config.host,
+  });
   app.get('/api/*', (c) => c.json({ error: 'not found' }, 404));
   // @hono/node-server's serveStatic treats root/path as cwd-relative; the shell
   // passes an absolute WEB_DIST, so convert (path.relative handles both cases).

@@ -1,0 +1,242 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import type { DatabaseSync } from 'node:sqlite';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { makeDictVault, makeFixtureReference } from '../../tests/dictFixture.js';
+import { createApp, type AppOptions } from '../app.js';
+import { openDb } from '../db.js';
+import { indexVault, reindexFile } from '../indexer.js';
+import { normalizeTerm } from '../lib/japanese.js';
+import { ChoiceStore } from './choices.js';
+import { openReference, type Reference } from './reference.js';
+import type { ReferenceInfo, WordReference } from './types.js';
+
+const LESSON_FILE = 'Lessons/2025/2025-07.md';
+
+interface ReviewPage {
+  total: number;
+  page: number;
+  results: { normTerm: string; term: string; gloss: string | null; kind: string; occurrenceCount: number }[];
+}
+
+let referenceDir: string;
+let reference: Reference;
+
+beforeAll(async () => {
+  referenceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dict-api-reference-'));
+  reference = openReference(await makeFixtureReference(referenceDir), null)!;
+});
+
+afterAll(() => {
+  reference.close();
+  fs.rmSync(referenceDir, { recursive: true, force: true });
+});
+
+let dir: string;
+let vault: string;
+let choicesFile: string;
+let db: DatabaseSync;
+let choices: ChoiceStore;
+let app: ReturnType<typeof createApp>;
+
+/** A fresh index, app and choices file. */
+function setUp() {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dict-api-'));
+  vault = path.join(dir, 'vault');
+  choicesFile = path.join(dir, 'dictionary-choices.json');
+  makeDictVault(vault);
+  db = openDb(':memory:');
+  indexVault(db, vault);
+  choices = new ChoiceStore(choicesFile);
+  app = createApp(db, { reference, choices });
+}
+
+function tearDown() {
+  db.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+}
+
+const wordPath = (term: string) => '/api/word/' + encodeURIComponent(normalizeTerm(term));
+
+async function get(term: string): Promise<WordReference | null> {
+  const res = await app.request(wordPath(term));
+  expect(res.status).toBe(200);
+  return ((await res.json()) as { reference: WordReference | null }).reference;
+}
+
+function putRaw(term: string, body: string, headers: Record<string, string> = {}) {
+  return app.request(wordPath(term) + '/dictionary-choice', {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body,
+  });
+}
+
+const put = (term: string, body: unknown, headers?: Record<string, string>) => putRaw(term, JSON.stringify(body), headers);
+
+const review = async (q = '') => (await (await app.request('/api/dictionary-review' + q)).json()) as ReviewPage;
+
+const statusReference = async (options?: AppOptions) =>
+  ((await (await createApp(db, options).request('/api/status')).json()) as { reference: ReferenceInfo | null }).reference;
+
+function rewriteLesson(from: string, to: string) {
+  const file = path.join(vault, LESSON_FILE);
+  const text = fs.readFileSync(file, 'utf8');
+  expect(text).toContain(from);
+  fs.writeFileSync(file, text.replace(from, to));
+  reindexFile(db, vault, LESSON_FILE);
+}
+
+// These run top to bottom on one app.
+describe('the dictionary API', () => {
+  beforeAll(setUp);
+  afterAll(tearDown);
+
+  test('GET /api/word sends the entry, the example and the kanji of a vocabulary word', async () => {
+    expect(await get('引き出し')).toMatchObject({
+      match: 'auto', candidates: [],
+      dictionary: { seq: 1000010, common: true, example: { ja: 'きれいなタオルは引き出しにありますよ。' } },
+    });
+    // Its only mention is the vocabulary line お引き出し, so the example is sent.
+    expect((await get('引き出し'))!.kanji.map((k) => k.literal)).toEqual(['引', '出']);
+    expect((await get('紙'))!.dictionary!.example).toBeNull(); // a line is nested under it
+    expect((await get('髪'))!.dictionary!.example).toBeNull(); // a sentence mentions it
+    expect((await get('テレビ'))!.dictionary!.example).toMatchObject({ ja: 'テレビを見ます。' });
+    expect(await get('勉強する')).toMatchObject({
+      match: 'auto', dictionary: { seq: 1000080, spelling: { form: '勉強', reading: 'べんきょう' } },
+    });
+  });
+
+  test('GET /api/word sends the candidates of an ambiguous word', async () => {
+    expect(await get('かみ')).toMatchObject({ match: 'ambiguous', dictionary: null, kanji: [] });
+    expect((await get('かみ'))!.candidates.map((c) => c.seq)).toEqual([1000020, 1000030, 1000040, 1000050]);
+    expect(await get('辛い')).toMatchObject({ match: 'ambiguous' });
+  });
+
+  test('GET /api/word says when there is no entry, and sends null for a grammar word or without a reference', async () => {
+    expect(await get('たべもの')).toEqual({ match: 'none', dictionary: null, candidates: [], kanji: [] });
+    expect(await get('倍')).toBeNull();
+    const res = await createApp(db).request(wordPath('引き出し'));
+    expect(((await res.json()) as { reference: unknown }).reference).toBeNull();
+  });
+
+  test('GET /api/status describes the reference file', async () => {
+    const info = await statusReference({ reference, choices });
+    expect(info).toMatchObject({ dataDate: '2026-12-01', names: false, allSentences: false });
+    expect(info!.sources[0]).toEqual({ name: 'JMdict', date: '2026-12-01', records: 17 });
+    expect(await statusReference()).toBeNull();
+  });
+
+  test('GET /api/dictionary-review lists the ambiguous words, newest first', async () => {
+    expect(await review()).toMatchObject({ total: 2, page: 0 });
+    expect((await review()).results.map((r) => r.normTerm)).toEqual(['かみ', '辛い']);
+    expect((await review()).results[0]).toMatchObject({ term: 'かみ', gloss: 'paper, hair', kind: 'vocab', occurrenceCount: 1 });
+    expect(await review('?page=1')).toMatchObject({ total: 2, page: 1, results: [] });
+    expect(await (await createApp(db).request('/api/dictionary-review')).json()).toEqual({ total: 0, page: 0, results: [] });
+  });
+
+  test('PUT dictionary-choice saves an entry, or "none of these"', async () => {
+    const ok = await put('かみ', { entry: 1000030 });
+    expect(ok.status).toBe(200);
+    expect(await ok.json()).toMatchObject({ match: 'chosen', dictionary: { seq: 1000030 } });
+    expect(choices.get('かみ')).toBe(1000030);
+    expect((await get('かみ'))!.candidates).toHaveLength(4); // still listed, so the choice can be changed
+    expect((await review()).results.map((r) => r.normTerm)).toEqual(['辛い']);
+    expect(await (await put('かみ', { entry: null })).json()).toMatchObject({ match: 'dismissed', dictionary: null });
+    expect((await review()).total).toBe(1);
+  });
+
+  test('PUT dictionary-choice refuses another host or origin', async () => {
+    expect((await put('辛い', { entry: 1000060 }, { Origin: 'https://evil.example' })).status).toBe(403);
+    expect((await put('辛い', { entry: 1000060 }, { Host: 'evil.example:3456', Origin: 'http://evil.example:3456' })).status).toBe(403);
+    expect((await put('辛い', { entry: 1000060 }, { Origin: 'null' })).status).toBe(403);
+    expect(choices.get('辛い')).toBeUndefined();
+    expect((await put('辛い', { entry: 1000060 }, { Host: 'localhost:5173', Origin: 'http://localhost:5173' })).status).toBe(200);
+    expect((await put('辛い', { entry: 1000060 }, { Host: '[::1]:3456', Origin: 'http://[::1]:3456' })).status).toBe(200);
+    expect((await put('辛い', { entry: 1000060 }, { Host: '[::1]' })).status).toBe(200);
+  });
+
+  test('PUT dictionary-choice refuses a word without a choice to make, and a body that is not one', async () => {
+    expect((await put('ない言葉', { entry: 1 })).status).toBe(404);
+    expect((await put('倍', { entry: 1 })).status).toBe(404);
+    expect((await put('引き出し', { entry: 1000010 })).status).toBe(409); // one candidate
+    expect((await put('かみ', { entry: 1000010 })).status).toBe(400); // not a candidate
+    for (const bad of ['{}', '{"entry":"1000020"}', '{"entry":1000020,"x":1}', '{"entry":1.5}', 'nonsense', '[]', 'null']) {
+      expect((await putRaw('かみ', bad)).status, bad).toBe(400);
+    }
+    expect(choices.get('かみ')).toBeNull(); // as it was saved above
+  });
+});
+
+describe('the dictionary API, each from a fresh start', () => {
+  beforeEach(setUp);
+  afterEach(tearDown);
+
+  test('an app without a reference has no choice to save', async () => {
+    app = createApp(db, { choices });
+    expect((await put('かみ', { entry: 1000030 })).status).toBe(409);
+    expect(fs.existsSync(choicesFile)).toBe(false);
+  });
+
+  test('a choices file that cannot be used is answered with 500 and left alone', async () => {
+    fs.writeFileSync(choicesFile, 'not a choices file');
+    app = createApp(db, { reference, choices: new ChoiceStore(choicesFile, () => {}) });
+    expect((await put('かみ', { entry: 1000030 })).status).toBe(500);
+    expect(fs.readFileSync(choicesFile, 'utf8')).toBe('not a choices file');
+  });
+
+  test('a save that fails, or has nowhere to go, is answered with 500', async () => {
+    fs.mkdirSync(choicesFile); // the file cannot be renamed over a folder
+    expect((await put('かみ', { entry: 1000030 })).status).toBe(500);
+    expect(await get('かみ')).toMatchObject({ match: 'ambiguous' });
+    app = createApp(db, { reference });
+    expect((await put('かみ', { entry: 1000030 })).status).toBe(500);
+  });
+
+  test('the configured bind address is allowed as a host, and no other address is', async () => {
+    app = createApp(db, { reference, choices, host: '100.64.0.5' });
+    const from = (host: string) => ({ Host: host, Origin: `http://${host}` });
+    expect((await put('かみ', { entry: 1000030 }, from('100.64.0.5:3456'))).status).toBe(200);
+    expect((await put('かみ', { entry: 1000030 }, from('192.168.1.20:3456'))).status).toBe(403);
+  });
+
+  test('the review list follows a word that stops being ambiguous and starts again', async () => {
+    expect((await review()).total).toBe(2);
+    rewriteLesson('辛い - tough', '辛い - spicy');
+    expect((await review()).total).toBe(1);
+    rewriteLesson('辛い - spicy', '辛い - tough');
+    expect((await review()).total).toBe(2);
+  });
+
+  test('the review list is worked out on the first request, and again only after a change', async () => {
+    const lookups = vi.spyOn(reference, 'seqsByText');
+    try {
+      app = createApp(db, { reference, choices });
+      expect(lookups).not.toHaveBeenCalled();
+      await review();
+      expect(lookups).toHaveBeenCalled();
+      lookups.mockClear();
+      await review('?page=1');
+      expect(lookups).not.toHaveBeenCalled();
+      choices.set('かみ', 1000030);
+      expect((await review()).total).toBe(1);
+      expect(lookups).toHaveBeenCalled();
+    } finally {
+      lookups.mockRestore();
+    }
+  });
+
+  test('a saved choice sleeps while the word has one candidate, and wakes after', async () => {
+    expect((await put('辛い', { entry: 1000060 })).status).toBe(200);
+    rewriteLesson('辛い - tough', '辛い（つらい）- tough');
+    expect(await get('辛い')).toMatchObject({ match: 'auto', dictionary: { seq: 1000070 } });
+    rewriteLesson('辛い（つらい）- tough', '辛い - tough');
+    expect(await get('辛い')).toMatchObject({ match: 'chosen', dictionary: { seq: 1000060 } });
+  });
+
+  test('a word with a percent sign is found on both routes', async () => {
+    expect(await get('100%')).toEqual({ match: 'none', dictionary: null, candidates: [], kanji: [] });
+    expect((await put('100%', { entry: 1 })).status).toBe(409);
+  });
+});

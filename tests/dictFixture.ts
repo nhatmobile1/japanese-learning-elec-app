@@ -387,3 +387,36 @@ export async function makeFixtureReference(dir: string, opts: { names?: boolean;
   await buildReference({ ...opts, downloadsDir, outFile, minimums: { entries: 0, kanji: 0, kanjiWithParts: 0, pairs: 0 } });
   return outFile;
 }
+
+const DICT_LESSON = `---
+month: 2025-07
+---
+
+## 2025-07-01
+
+> [!example]+ Vocabulary
+> -   引き出し（ひきだし）- drawer
+> -   お引き出し（おひきだし）- withdrawal
+> -   かみ - paper, hair
+> -   紙（かみ）- paper
+>     -   紙（かみ）を切（き）る - to cut paper
+> -   髪（かみ）- hair
+> -   辛い - tough
+> -   勉強（べんきょう）する - to study
+> -   テレビ - television
+> -   たべもの - food
+> -   上手（じょうず）- good at
+> -   100％ - one hundred percent
+
+> [!quote]+ Example Sentences
+> -   髪（かみ）を切（き）りたい
+
+> [!tip]+ Grammar & Patterns
+> -   〜倍 - times
+`;
+
+/** Writes a one-file vault whose words exercise the matching rules against the fixture reference. */
+export function makeDictVault(dir: string): void {
+  fs.mkdirSync(path.join(dir, 'Lessons/2025'), { recursive: true });
+  fs.writeFileSync(path.join(dir, 'Lessons/2025/2025-07.md'), DICT_LESSON);
+}
