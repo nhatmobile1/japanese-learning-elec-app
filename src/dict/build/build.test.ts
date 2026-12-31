@@ -41,7 +41,7 @@ describe('buildReference', () => {
 
     expect(db.n('SELECT COUNT(*) AS n FROM entry')).toBe(17);
     expect(JSON.parse(db.get('SELECT data FROM entry WHERE seq = 1000010').data as string).kanji).toHaveLength(5);
-    expect(db.all("SELECT seq FROM form WHERE fold = 'らーめん' AND kind = 'r'")).toEqual([{ seq: 1000110 }]);
+    expect(db.all("SELECT seq FROM form_fold WHERE fold = 'らーめん' AND kind = 'r'")).toEqual([{ seq: 1000110 }]);
     expect(db.all("SELECT seq FROM form WHERE text = '気づく' AND kind = 'k' ORDER BY seq")).toEqual([{ seq: 1000120 }, { seq: 1000130 }]);
     expect(db.get("SELECT description FROM tag WHERE code = 'v1'")).toEqual({ description: 'Ichidan verb' });
     expect(db.n('SELECT COUNT(*) AS n FROM kanji')).toBe(6);
@@ -66,8 +66,9 @@ describe('buildReference', () => {
       if (e.seq === 1000010) drawer = e;
     });
 
-    expect(db.get("SELECT fold FROM form WHERE text = 'ひきだし'")).toEqual({ fold: null });
-    expect(db.get("SELECT fold FROM form WHERE text = 'ラーメン'")).toEqual({ fold: 'らーめん' });
+    expect(db.all("SELECT seq FROM form_fold WHERE fold = 'ひきだし'")).toEqual([]);
+    expect(db.all("SELECT text FROM form WHERE seq = 1000110 AND kind = 'r'")).toEqual([{ text: 'ラーメン' }]);
+    expect(db.n("SELECT COUNT(*) AS n FROM pragma_table_info('form') WHERE name = 'fold'")).toBe(0);
     expect(data(1000100)).toBe(
       '{"readings":[{"text":"テレビ","pri":["gai1"]}],"senses":[{"pos":["n"],"gloss":["television","TV"],"misc":["abbr"]}]}',
     );
@@ -102,6 +103,7 @@ describe('buildReference', () => {
       seq: 5000010, kanji: ['田中'], readings: ['たなか'], translations: [{ types: ['surname'], text: ['Tanaka'] }],
     });
     expect(db.all("SELECT seq, kind FROM name_form WHERE text = 'たなか'")).toEqual([{ seq: 5000010, kind: 'r' }]);
+    expect(db.n('SELECT COUNT(*) AS n FROM name_form_fold')).toBe(0);
     const meta = db.meta();
     expect(meta.names).toBe('1');
     expect(JSON.parse(meta.sources)[5]).toEqual({ name: 'JMnedict', date: null, records: 2 });

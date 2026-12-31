@@ -33,13 +33,15 @@ function readDates(downloadsDir: string): Record<string, string> {
   return fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 }
 
-/** Inserts rows into a `form` or `name_form` table. */
+/** Inserts rows into `form` or `name_form`, and into its `_fold` table where folding changes the text. */
 function formWriter(db: DatabaseSync, table: 'form' | 'name_form') {
-  // OR IGNORE: an entry that lists a form twice must not stop the build.
-  const insert = db.prepare(`INSERT OR IGNORE INTO ${table} (text, kind, seq, fold) VALUES (?, ?, ?, ?)`);
+  // OR IGNORE: an entry that lists a form twice, or two forms that fold alike, must not stop the build.
+  const insert = db.prepare(`INSERT OR IGNORE INTO ${table} (text, kind, seq) VALUES (?, ?, ?)`);
+  const insertFold = db.prepare(`INSERT OR IGNORE INTO ${table}_fold (fold, kind, seq) VALUES (?, ?, ?)`);
   const add = (seq: number, kind: 'k' | 'r', text: string) => {
+    insert.run(text, kind, seq);
     const fold = kataToHira(text);
-    insert.run(text, kind, seq, fold === text ? null : fold);
+    if (fold !== text) insertFold.run(fold, kind, seq);
   };
   return (seq: number, kanji: string[], readings: string[]) => {
     for (const text of kanji) add(seq, 'k', text);
