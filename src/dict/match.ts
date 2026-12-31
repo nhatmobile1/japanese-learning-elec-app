@@ -65,7 +65,7 @@ export function meaningWords(text: string | null): Set<string> {
 }
 
 const isCommon = (form: DictForm) => form.pri.some((tag) => COMMON_TAGS.includes(tag));
-const isSearchOnly = (form: DictForm) => form.info.some((tag) => SEARCH_ONLY.includes(tag));
+export const isSearchOnly = (form: DictForm) => form.info.some((tag) => SEARCH_ONLY.includes(tag));
 
 interface Found { candidate: Candidate; searchOnly: boolean }
 

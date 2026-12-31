@@ -1,0 +1,195 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterAll, beforeAll, describe, expect, test } from 'vitest';
+import { makeFixtureReference } from '../../tests/dictFixture.js';
+import { matchWord } from './match.js';
+import { candidatePayload, entryPayload, hasOwnExample, kanjiPayload, wordReference } from './present.js';
+import { openReference, type Reference } from './reference.js';
+
+let dir: string;
+let ref: Reference;
+
+beforeAll(async () => {
+  dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dict-present-'));
+  ref = openReference(await makeFixtureReference(dir), null)!;
+});
+
+afterAll(() => {
+  ref.close();
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+function p(term: string, reading: string | null, gloss: string, withExample = true) {
+  return entryPayload(ref, matchWord(ref, { term, reading, gloss }), withExample);
+}
+
+function candidates(term: string, reading: string | null, gloss: string, choice?: number | null) {
+  return candidatePayload(matchWord(ref, { term, reading, gloss }, choice));
+}
+
+describe('entryPayload', () => {
+  test('sends the entry of a word matched through its written form', () => {
+    const d = p('引き出し', 'ひきだし', 'drawer')!;
+    expect(d).toMatchObject({ seq: 1000010, common: true, readingsAreAll: false, spelling: null });
+    expect(d.senses).toHaveLength(3);
+    expect(d.senses[0]).toEqual({ pos: ['n'], glosses: ['drawer'], field: [], misc: [], dial: [], notes: [] });
+    // No search-only form, and not the word's own.
+    expect(d.alsoWritten).toEqual([
+      { text: '引出し', info: [] }, { text: '抽き出し', info: ['rK'] }, { text: '抽斗', info: ['rK'] },
+    ]);
+    // ひきいだし does not apply to 引き出し.
+    expect(d.alsoRead).toEqual([]);
+  });
+
+  test('is null when no entry was settled on', () => {
+    expect(p('たべもの', null, 'food')).toBeNull();
+    expect(p('かみ', null, 'paper, hair')).toBeNull();
+  });
+
+  test('is common only when the matched form is', () => {
+    expect(p('引出し', 'ひきだし', 'drawer')).toMatchObject({ common: false });
+  });
+
+  test('lists every reading when the word has none, or one the entry lacks', () => {
+    const all = { readingsAreAll: true, alsoRead: [{ text: 'ひきだし', info: [] }, { text: 'ひきいだし', info: [] }] };
+    expect(p('抽斗', null, 'drawer')).toMatchObject(all);
+    expect(p('抽斗', 'ちゅうと', 'drawer')).toMatchObject(all);
+  });
+
+  test('leaves out written forms the reading does not apply to', () => {
+    expect(p('抽斗', 'ひきいだし', 'drawer')!.alsoWritten).toEqual([]);
+  });
+
+  test('leaves out senses kept for another written form', () => {
+    expect(p('閉める', 'しめる', 'to close')!.senses.map((s) => s.glosses)).toEqual([['to close', 'to shut']]);
+    expect(p('締める', 'しめる', 'to tie')!.senses[0])
+      .toMatchObject({ glosses: ['to tie', 'to fasten'], notes: ['of a belt, tie, etc.'] });
+    // A kana word has no written form to compare.
+    expect(p('しめる', null, 'to close')!.senses).toHaveLength(2);
+  });
+
+  test('leaves out senses kept for another reading', () => {
+    expect(p('上手', 'じょうず', 'good at')).toMatchObject({
+      senses: [{ glosses: ['skillful', 'good (at)'] }], alsoRead: [{ text: 'うわて' }, { text: 'かみて' }],
+    });
+    expect(p('上手', null, 'good at')!.senses).toHaveLength(3);
+  });
+
+  test('sends the entry of a word matched through a reading', () => {
+    expect(p('かみ', null, 'paper'))
+      .toMatchObject({ seq: 1000020, alsoWritten: [{ text: '紙', info: [] }], alsoRead: [], readingsAreAll: false });
+    expect(p('ラーメン', null, 'ramen')!.senses[0]).toMatchObject({ misc: ['uk'], field: ['food'] });
+  });
+
+  test('lists the reading of an entry found through a folded reading', () => {
+    expect(p('らーめん', null, 'ramen')).toMatchObject({
+      seq: 1000110, readingsAreAll: false, alsoRead: [{ text: 'ラーメン' }], alsoWritten: [{ text: '拉麺' }, { text: '老麺' }],
+    });
+  });
+
+  test('gives the dictionary spelling of a shortened word', () => {
+    expect(p('勉強する', 'べんきょうする', 'to study'))
+      .toMatchObject({ seq: 1000080, spelling: { form: '勉強', reading: 'べんきょう' } });
+    expect(p('勉強する', null, 'to study')!.spelling).toEqual({ form: '勉強', reading: 'べんきょう' });
+    // A form that is itself a reading has no second one.
+    expect(p('べんきょうする', null, 'to study')!.spelling).toEqual({ form: 'べんきょう', reading: null });
+  });
+});
+
+describe('the example', () => {
+  test('comes from the own written form, then from another one', () => {
+    const drawer = { ja: 'きれいなタオルは引き出しにありますよ。', en: 'The clean towels are in the drawer.' };
+    expect(p('引き出し', 'ひきだし', 'drawer')!.example).toEqual(drawer);
+    expect(p('引出し', 'ひきだし', 'drawer')!.example).toEqual(drawer);
+    expect(p('かみ', null, 'paper')!.example).toMatchObject({ ja: '引き出しの中に紙があります。' });
+  });
+
+  test('is left out when it is not wanted', () => {
+    expect(p('引き出し', 'ひきだし', 'drawer', false)!.example).toBeNull();
+  });
+
+  test('comes from a reading when the entry has no kanji', () => {
+    expect(p('テレビ', null, 'television')!.example).toEqual({ ja: 'テレビを見ます。', en: 'I watch television.' });
+  });
+
+  test('is not used when it names a reading the entry lacks', () => {
+    expect(p('辛い', 'からい', 'spicy')!.example).toMatchObject({ ja: 'このカレーは辛い。' });
+    expect(p('辛い', 'つらい', 'painful')!.example).toBeNull();
+  });
+});
+
+describe('candidatePayload', () => {
+  test('sends every candidate of an ambiguous word, common ones first', () => {
+    const c = candidates('かみ', null, 'paper, hair');
+    expect(c.map((x) => x.seq)).toEqual([1000020, 1000030, 1000040, 1000050]);
+    expect(c[0]).toEqual({
+      seq: 1000020, headword: '紙', reading: 'かみ', common: true, pos: ['n'], senses: [['paper']], senseCount: 1,
+    });
+    expect(c[3]).toMatchObject({ headword: '加味', common: false, pos: ['n', 'vs', 'vt'] });
+  });
+
+  test('gives each candidate its own reading when the word has none', () => {
+    expect(candidates('辛い', null, 'tough').map((x) => [x.headword, x.reading]))
+      .toEqual([['辛い', 'からい'], ['辛い', 'つらい']]);
+  });
+
+  test('is sent for a chosen or dismissed word, and not for one matched by itself', () => {
+    expect(candidates('かみ', null, 'paper, hair', 1000030)).toHaveLength(4);
+    expect(candidates('かみ', null, 'paper, hair', null)).toHaveLength(4);
+    expect(candidates('引き出し', 'ひきだし', 'drawer')).toEqual([]);
+    expect(candidates('たべもの', null, 'food')).toEqual([]);
+  });
+});
+
+describe('kanjiPayload', () => {
+  test('sends the kanji of the written form in order', () => {
+    expect(kanjiPayload(ref, '引き出し')).toEqual([
+      { literal: '引', meanings: ['pull', 'tug', 'jerk'], kun: ['ひ.く', 'ひ.ける'], on: ['イン'], strokes: 4, grade: 2, parts: ['｜', '弓'] },
+      { literal: '出', meanings: ['exit', 'leave'], kun: ['で.る', '-で', 'だ.す', '-だ.す', 'い.でる', 'い.だす'], on: ['シュツ', 'スイ'], strokes: 5, grade: 1, parts: ['｜', '山', '凵'] },
+    ]);
+  });
+
+  test('leaves out a part equal to the kanji', () => {
+    expect(kanjiPayload(ref, '辛い')[0].parts).toEqual(['立', '十']);
+  });
+
+  test('sends each kanji once, skips unknown characters and takes the first stroke count', () => {
+    expect(kanjiPayload(ref, '亘々亘')).toMatchObject([{ literal: '亘', strokes: 6, grade: 9, parts: [] }]);
+    expect(kanjiPayload(ref, 'かみ')).toEqual([]);
+  });
+});
+
+describe('hasOwnExample', () => {
+  test('counts a nested line, a sentence and a nested mention', () => {
+    expect(hasOwnExample([{ children: [{}] }], [])).toBe(true);
+    expect(hasOwnExample([{ children: [] }], [{ kind: 'sentence', parent_id: null }])).toBe(true);
+    expect(hasOwnExample([{ children: [] }], [{ kind: 'vocab', parent_id: 7 }])).toBe(true);
+  });
+
+  test('does not count a top-level vocabulary or grammar line', () => {
+    expect(hasOwnExample([{ children: [] }], [{ kind: 'vocab', parent_id: null }, { kind: 'grammar', parent_id: null }]))
+      .toBe(false);
+    expect(hasOwnExample([{}], [])).toBe(false);
+  });
+});
+
+describe('wordReference', () => {
+  test('sends candidates and no entry for an ambiguous word', () => {
+    const word = { term: 'かみ', reading: null, gloss: 'paper, hair' };
+    const sent = wordReference(ref, word, undefined, false);
+    expect(sent).toMatchObject({ match: 'ambiguous', dictionary: null, kanji: [] });
+    expect(sent.candidates).toHaveLength(4);
+    expect(wordReference(ref, word, 1000030, false)).toMatchObject({ match: 'chosen', dictionary: { seq: 1000030 } });
+  });
+
+  test('sends no example when the notes hold one', () => {
+    expect(wordReference(ref, { term: '紙', reading: 'かみ', gloss: 'paper' }, undefined, true))
+      .toMatchObject({ match: 'auto', dictionary: { seq: 1000020, example: null }, candidates: [], kanji: [{ literal: '紙' }] });
+  });
+
+  test('takes the kanji from the whole written form, with or without an entry', () => {
+    expect(wordReference(ref, { term: '紙休する', reading: null, gloss: null }, undefined, false))
+      .toMatchObject({ match: 'none', dictionary: null, candidates: [], kanji: [{ literal: '紙' }, { literal: '休' }] });
+  });
+});
