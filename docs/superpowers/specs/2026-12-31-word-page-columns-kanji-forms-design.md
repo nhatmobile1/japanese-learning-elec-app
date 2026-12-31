@@ -155,7 +155,10 @@ dictionary form the note matched. Nothing is stored. A word gets a table when al
 1. Its page shows a dictionary entry (the outcome is `auto` or `chosen`). A word waiting for a
    choice, a dismissed one and a word with no match get none.
 2. A class is found for it:
-   - a note written with する or します on the end, matched by taking that off, is a **する-verb**;
+   - a note written with する or します on the end, matched by taking that off, is a **する-verb**.
+     The exception: when the dictionary has an entry of its own spelled with する on that stem and
+     that entry is not a plain する-verb (it carries `vs-s` or `vs-c`, or lacks `vs-i`), the word
+     gets no table. 供します is 供する, a `vs-s` verb, and 供できる is not a form of it;
    - otherwise the class is the first supported word-type code of the first sense the page
      shows. A class that appears only in a later sense does not count: まだ is an adverb first and
      a な-adjective only in its fifth sense, and まだに is not a word.
@@ -168,6 +171,11 @@ dictionary form the note matched. Nothing is stored. A word gets a table when al
    - a `v5r-i` word other than ある itself and words ending in がある (so 有る, 在る and つつある
      get no table);
    - a `v5k-s` word that ends in kana ゆく;
+   - a `v5k` word that ends in 行く, 往く, 逝く, 征く, いく or ゆく (the dictionary files a few
+     行く compounds under the plain class, and their past is 行った, not 行いた);
+   - a `v5u-s` word that does not end in 問う, 訪う, 請う, 乞う or 恋う, and every `v5u-s` word
+     in kana (与え給う and its like, whose forms the class does not give);
+   - a `v5u` word that ends in たもう;
    - an `adj-i` word that ends in が, の, も or は followed by いい (食いつきがいい), which is an
      いい-adjective filed under the wrong class.
 
@@ -181,6 +189,11 @@ and every code that is not a verb or adjective.
 Measured on the owner's words with these rules: 1,368 tables (723 verbs, 157 nouns noted with
 する or します, 188 い-adjectives, 300 な-adjectives). 34 words have their class only in a later
 sense and get none.
+
+Measured again on the finished build: 1,365 tables (720 verbs, 157 nouns noted with する or
+します, 188 い-adjectives, 300 な-adjectives). The 1,368 above is a count by class alone; rules 3
+and 4 withhold three of those words. The rules added while building (section 12) withhold none of
+the owner's words today.
 
 The forms are built on the dictionary form the note matched: for a する-verb that is the matched
 noun followed by する; for a な-adjective it is the form without な.
@@ -420,3 +433,22 @@ are computed within the 10 ms limit (a query for each kanji, or an index kept un
 change); the CSS (a container query on the detail pane is the expected tool, and it can also
 drive the short table of 6.5); and the styling of the two new blocks within the existing rows,
 headings and "Show all N" control.
+
+## 12. Changes made while building
+
+Decided by the builder on 2026-12-31 while the plan was carried out, each because a table would
+otherwise have shown a wrong form. They are written into section 6.1 above; this is the list.
+
+- **Three more kinds of word get no table** (6.1, rule 4): a `v5k` word ending in 行く, 往く, 逝く,
+  征く, いく or ゆく; a `v5u-s` word that does not end in 問う, 訪う, 請う, 乞う or 恋う, and every
+  `v5u-s` word in kana; a `v5u` word ending in たもう. The dictionary files a handful of rare or
+  literary words under these classes, and the class's rules give them wrong forms. In the whole
+  dictionary file this withholds 32 spellings (9, 22 and 1); none is among the owner's words today.
+- **A word noted with します whose する-verb has its own special entry gets no table** (6.1,
+  rule 2). 20 such spellings exist in the dictionary file (供します, 証します, 注します, 相対します,
+  幸いします and kana spellings); none is among the owner's 157 する-words today.
+- **Measured count:** 1,365 tables, not 1,368 (6.1). 18 cells hold 々, which is part of the
+  dictionary form itself (section 9 says kana, kanji and the long-vowel mark).
+- **良い and readings** (6.4): a note 良い, read いい or よい, matches the dictionary's よい entry
+  and gets the plain い-adjective table with no readings, as 6.4 says. Readings beside the cells
+  are seen on an いい-adjective written with kanji, such as 格好良い, and on 来る.
