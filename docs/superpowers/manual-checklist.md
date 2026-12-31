@@ -290,6 +290,7 @@ Put the mouse aside for this group.
 - [ ] At a width that shows two or three columns, step through the list with ↓. The first line of every page starts at the same place, also on a grammar note and while a page loads.
 - [ ] Repeat the first item with Text size Small and with Large.
 - [ ] Tab through a word page that shows three columns. The order is Dictionary, Forms, Kanji, then your notes.
+- [ ] Under a kanji, "Your words with …" lists other words of yours written with that kanji. Press one: its page opens with its textbook tag, lesson count and dates, and Back (⌘[) returns. A list longer than five has "Show all N".
 
 ---
 

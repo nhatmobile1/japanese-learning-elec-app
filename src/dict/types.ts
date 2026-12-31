@@ -41,7 +41,9 @@ export interface RefEntry {
   example: { ja: string; en: string } | null;
 }
 export interface RefCandidate { seq: number; headword: string; reading: string | null; common: boolean; pos: string[]; senses: string[][]; senseCount: number }
-export interface RefKanji { literal: string; meanings: string[]; kun: string[]; on: string[]; strokes: number | null; grade: number | null; parts: string[] }
+/** A word of the owner's notes, as the word list sends it. */
+export interface RefWord { normTerm: string; term: string; reading: string | null; gloss: string | null; kind: string; occurrenceCount: number; lessonCount: number; sources: { sourceType: string; sourceRef: string }[]; score: number }
+export interface RefKanji { literal: string; meanings: string[]; kun: string[]; on: string[]; strokes: number | null; grade: number | null; parts: string[]; words: RefWord[] }
 export type Outcome = 'none' | 'auto' | 'ambiguous' | 'chosen' | 'dismissed';
 export interface WordReference { match: Outcome; dictionary: RefEntry | null; candidates: RefCandidate[]; kanji: RefKanji[] }
 export interface ReferenceInfo { builtAt: string; dataDate: string; sources: { name: string; date: string | null; records: number }[]; names: boolean; allSentences: boolean }

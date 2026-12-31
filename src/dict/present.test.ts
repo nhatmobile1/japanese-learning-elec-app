@@ -246,19 +246,32 @@ describe('a reading the dictionary writes in katakana', () => {
 
 describe('kanjiPayload', () => {
   test('sends the kanji of the written form in order', () => {
-    expect(kanjiPayload(ref, '引き出し')).toEqual([
-      { literal: '引', meanings: ['pull', 'tug', 'jerk'], kun: ['ひ.く', 'ひ.ける'], on: ['イン'], strokes: 4, grade: 2, parts: ['｜', '弓'] },
-      { literal: '出', meanings: ['exit', 'leave'], kun: ['で.る', '-で', 'だ.す', '-だ.す', 'い.でる', 'い.だす'], on: ['シュツ', 'スイ'], strokes: 5, grade: 1, parts: ['｜', '山', '凵'] },
+    expect(kanjiPayload(ref, '引き出し', () => [])).toEqual([
+      { literal: '引', meanings: ['pull', 'tug', 'jerk'], kun: ['ひ.く', 'ひ.ける'], on: ['イン'], strokes: 4, grade: 2, parts: ['｜', '弓'], words: [] },
+      { literal: '出', meanings: ['exit', 'leave'], kun: ['で.る', '-で', 'だ.す', '-だ.す', 'い.でる', 'い.だす'], on: ['シュツ', 'スイ'], strokes: 5, grade: 1, parts: ['｜', '山', '凵'], words: [] },
     ]);
   });
 
   test('leaves out a part equal to the kanji', () => {
-    expect(kanjiPayload(ref, '辛い')[0].parts).toEqual(['立', '十']);
+    expect(kanjiPayload(ref, '辛い', () => [])[0].parts).toEqual(['立', '十']);
   });
 
   test('sends each kanji once, skips unknown characters and takes the first stroke count', () => {
-    expect(kanjiPayload(ref, '亘々亘')).toMatchObject([{ literal: '亘', strokes: 6, grade: 9, parts: [] }]);
-    expect(kanjiPayload(ref, 'かみ')).toEqual([]);
+    expect(kanjiPayload(ref, '亘々亘', () => [])).toMatchObject([{ literal: '亘', strokes: 6, grade: 9, parts: [] }]);
+    expect(kanjiPayload(ref, 'かみ', () => [])).toEqual([]);
+  });
+
+  test('gives each kanji the words the lookup finds for it', () => {
+    const asked: string[] = [];
+    const word = (normTerm: string) => ({
+      normTerm, term: normTerm, reading: null, gloss: null, kind: 'vocab', occurrenceCount: 1, lessonCount: 1, sources: [], score: 0,
+    });
+    const sent = kanjiPayload(ref, '引き出し', (kanji) => {
+      asked.push(kanji);
+      return kanji === '出' ? [word('出口')] : [];
+    });
+    expect(asked).toEqual(['引', '出']);
+    expect(sent.map((k) => k.words.map((w) => w.normTerm))).toEqual([[], ['出口']]);
   });
 });
 
@@ -279,19 +292,19 @@ describe('hasOwnExample', () => {
 describe('wordReference', () => {
   test('sends candidates and no entry for an ambiguous word', () => {
     const word = { term: 'かみ', reading: null, gloss: 'paper, hair' };
-    const sent = wordReference(ref, word, undefined, false);
+    const sent = wordReference(ref, word, undefined, false, () => []);
     expect(sent).toMatchObject({ match: 'ambiguous', dictionary: null, kanji: [] });
     expect(sent.candidates).toHaveLength(4);
-    expect(wordReference(ref, word, 1000030, false)).toMatchObject({ match: 'chosen', dictionary: { seq: 1000030 } });
+    expect(wordReference(ref, word, 1000030, false, () => [])).toMatchObject({ match: 'chosen', dictionary: { seq: 1000030 } });
   });
 
   test('sends no example when the notes hold one', () => {
-    expect(wordReference(ref, { term: '紙', reading: 'かみ', gloss: 'paper' }, undefined, true))
+    expect(wordReference(ref, { term: '紙', reading: 'かみ', gloss: 'paper' }, undefined, true, () => []))
       .toMatchObject({ match: 'auto', dictionary: { seq: 1000020, example: null }, candidates: [], kanji: [{ literal: '紙' }] });
   });
 
   test('takes the kanji from the whole written form, with or without an entry', () => {
-    expect(wordReference(ref, { term: '紙休する', reading: null, gloss: null }, undefined, false))
+    expect(wordReference(ref, { term: '紙休する', reading: null, gloss: null }, undefined, false, () => []))
       .toMatchObject({ match: 'none', dictionary: null, candidates: [], kanji: [{ literal: '紙' }, { literal: '休' }] });
   });
 });

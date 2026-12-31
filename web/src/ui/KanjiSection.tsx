@@ -1,10 +1,13 @@
 import { Fragment, useState, type JSX, type ReactNode } from 'react';
 import { gradeLabel, kunParts } from '../lib/dictLabels';
+import { wordRow, type OpenItem } from '../lib/viewModel';
 import type { RefKanji } from '../types';
 import { JapaneseRuns } from './Ruby';
 
 /** Kanji shown before "Show all N". */
 const KANJI_SHOWN = 4;
+/** Words shown under a kanji before "Show all N". */
+const KANJI_WORDS_SHOWN = 5;
 
 function Readings({ kun, on }: { kun: string[]; on: string[] }): JSX.Element | null {
   if (kun.length === 0 && on.length === 0) return null;
@@ -60,8 +63,57 @@ function Facts({ kanji }: { kanji: RefKanji }): JSX.Element | null {
   );
 }
 
-/** The kanji of the word, each with its meanings, readings and facts. */
-export function KanjiSection({ kanji }: { kanji: RefKanji[] }): JSX.Element | null {
+/** The owner's other words written with one kanji; each opens its page. */
+function KanjiWords({ kanji, onOpen }: { kanji: RefKanji; onOpen: (open: OpenItem) => void }): JSX.Element | null {
+  const [all, setAll] = useState(false);
+  const { literal, words } = kanji;
+  if (words.length === 0) return null;
+  const shown = all ? words : words.slice(0, KANJI_WORDS_SHOWN);
+  const count = words.length.toLocaleString('en-US');
+  return (
+    <>
+      <h3 className="kj-words-h">
+        Your words with <span lang="ja">{literal}</span> <span className="count">{count}</span>
+      </h3>
+      <ul className="kj-words">
+        {shown.map((word) => {
+          const row = wordRow(word);
+          return (
+            <li key={row.key}>
+              <button type="button" className="kj-word" onClick={() => onOpen(row.open)}>
+                <span className="kj-word-term" lang="ja">
+                  {row.term}
+                </span>
+                {row.reading !== null && !row.long && (
+                  <span className="kj-word-reading" lang="ja">
+                    {row.reading}
+                  </span>
+                )}
+                <span className="kj-word-gloss">
+                  <JapaneseRuns text={row.gloss} />
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length < words.length && (
+        <button type="button" className="wd-more" onClick={() => setAll(true)}>
+          {`Show all ${count}`}
+        </button>
+      )}
+    </>
+  );
+}
+
+/** The kanji of the word, each with its meanings, readings, facts and the owner's words that share it. */
+export function KanjiSection({
+  kanji,
+  onOpen,
+}: {
+  kanji: RefKanji[];
+  onOpen: (open: OpenItem) => void;
+}): JSX.Element | null {
   const [all, setAll] = useState(false);
   if (kanji.length === 0) return null;
   const shown = all ? kanji : kanji.slice(0, KANJI_SHOWN);
@@ -85,6 +137,7 @@ export function KanjiSection({ kanji }: { kanji: RefKanji[] }): JSX.Element | nu
               )}
               <Readings kun={k.kun} on={k.on} />
               <Facts kanji={k} />
+              <KanjiWords kanji={k} onOpen={onOpen} />
             </div>
           </li>
         ))}

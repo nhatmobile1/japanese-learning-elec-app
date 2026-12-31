@@ -313,3 +313,52 @@ describe('the dictionary API, each from a fresh start', () => {
     expect((await put('100%', { entry: 1 })).status).toBe(409);
   });
 });
+
+describe('the words that share a kanji', () => {
+  const MORE = `---
+month: 2025-08
+---
+
+## 2025-08-01
+
+> [!example]+ Vocabulary
+> -   出口（でぐち）- exit
+> -   出る（でる）- to leave
+
+> [!tip]+ Grammar & Patterns
+> -   〜出す - to start doing
+
+## 2025-08-02
+
+> [!example]+ Vocabulary
+> -   出口（でぐち）- exit
+`;
+
+  beforeEach(() => {
+    setUp();
+    fs.writeFileSync(path.join(vault, 'Lessons/2025/2025-08.md'), MORE);
+    reindexFile(db, vault, 'Lessons/2025/2025-08.md');
+  });
+  afterEach(tearDown);
+
+  test('lists the other vocabulary words with each kanji, most studied first', async () => {
+    const drawer = (await get('引き出し'))!;
+    expect(drawer.kanji.map((k) => [k.literal, k.words.map((w) => w.normTerm)])).toEqual([
+      ['引', ['お引き出し']],
+      // Two lessons first; then by norm_term. 〜出す is grammar and 引き出し is the page's own word.
+      ['出', ['出口', 'お引き出し', '出る']],
+    ]);
+  });
+
+  test('sends each word as the word list sends it', async () => {
+    const list = (await (await app.request('/api/browse?kind=vocab&sort=frequency')).json()) as { results: { normTerm: string }[] };
+    const drawer = (await get('引き出し'))!;
+    expect(drawer.kanji[1].words).toEqual(
+      ['出口', 'お引き出し', '出る'].map((term) => list.results.find((r) => r.normTerm === term)));
+    expect(drawer.kanji[1].words[0]).toMatchObject({ term: '出口', reading: 'でぐち', gloss: 'exit', lessonCount: 2, occurrenceCount: 2 });
+  });
+
+  test('sends an empty list for a kanji no other word uses', async () => {
+    expect((await get('紙'))!.kanji.map((k) => k.words)).toEqual([[]]);
+  });
+});

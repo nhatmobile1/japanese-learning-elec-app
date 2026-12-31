@@ -192,11 +192,17 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
     ? new ReviewIndex(db, opts.reference, opts.choices ?? null, WORD_SORTS.recent)
     : null;
 
+  /** The vocabulary words written with a kanji, most studied first, without the page's own word (design §5). */
+  const wordsWith = (own: string) => (kanji: string) =>
+    (db
+      .prepare(`SELECT * FROM words WHERE kind = 'vocab' AND instr(term, ?) > 0 AND norm_term <> ? ORDER BY ${WORD_SORTS.frequency}`)
+      .all(kanji, own) as unknown as WordRow[]).map(wordToResult);
+
   /** The dictionary details of a word; null for a word that is not vocabulary, or without a reference file. */
   function referenceFor({ word, occurrences, mentions }: ReturnType<typeof wordNotes>): WordReference | null {
     if (!opts.reference || word?.kind !== 'vocab') return null;
     const choice = opts.choices?.get(word.norm_term);
-    return wordReference(opts.reference, word, choice, hasOwnExample(occurrences, mentions));
+    return wordReference(opts.reference, word, choice, hasOwnExample(occurrences, mentions), wordsWith(word.norm_term));
   }
 
   let warnedUnreadable = false;

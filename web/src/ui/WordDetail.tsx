@@ -147,7 +147,9 @@ export default function WordDetail({
           />
         );
       }
-      sections.kanji = <KanjiSection kanji={data.reference.kanji} />;
+      sections.kanji = (
+        <KanjiSection kanji={data.reference.kanji} onOpen={(open) => lib.dispatch({ type: 'link', open })} />
+      );
     }
     sections.notes = (
       <>

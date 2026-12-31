@@ -116,6 +116,9 @@ shows the meanings, the other spellings and readings, and an example sentence.
 When a word fits several dictionary entries, you choose one on its page. Those
 words are listed under **Dictionary review** in the sidebar.
 
+Under each kanji the page also lists your other vocabulary words written with
+it, most studied first. Press one to open it.
+
 Dictionary details come from the JMdict/EDICT and KANJIDIC dictionary files and the KRADFILE and RADKFILE kanji component files. These files are the property of the Electronic Dictionary Research and Development Group, and are used in conformance with the Group's licence.
 (<https://www.edrdg.org/edrdg/licence.html>)
 

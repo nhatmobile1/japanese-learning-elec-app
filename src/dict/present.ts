@@ -3,7 +3,7 @@ import { hasKanji, kataToHira } from '../lib/japanese.js';
 import { isSearchOnly, matchWord, type Candidate, type MatchResult, type OwnWord } from './match.js';
 import type { Reference } from './reference.js';
 import type {
-  DictEntry, DictForm, DictReading, DictSense, RefCandidate, RefEntry, RefForm, RefKanji, RefSense, WordReference,
+  DictEntry, DictForm, DictReading, DictSense, RefCandidate, RefEntry, RefForm, RefKanji, RefSense, RefWord, WordReference,
 } from './types.js';
 
 /** True when the notes already hold an example of the word: a nested line or a sentence (spec §7.4). */
@@ -129,8 +129,8 @@ export function candidatePayload(m: MatchResult): RefCandidate[] {
   return m.candidates.map((candidate) => refCandidate(m, candidate));
 }
 
-/** The distinct kanji of `written` that the reference knows, in order. */
-export function kanjiPayload(ref: Reference, written: string): RefKanji[] {
+/** The distinct kanji of `written` that the reference knows, in order, each with what `wordsWith` finds for it. */
+export function kanjiPayload(ref: Reference, written: string, wordsWith: (kanji: string) => RefWord[]): RefKanji[] {
   const sent: RefKanji[] = [];
   // Iterating a string takes whole code points, so a character outside the basic plane is looked up whole.
   for (const ch of new Set(written)) {
@@ -146,6 +146,7 @@ export function kanjiPayload(ref: Reference, written: string): RefKanji[] {
       strokes: kanji.strokes[0] ?? null,
       grade: kanji.grade,
       parts: ref.parts(ch).filter((part) => part !== ch),
+      words: wordsWith(ch),
     });
   }
   return sent;
@@ -157,12 +158,13 @@ export function wordReference(
   word: OwnWord,
   choice: number | null | undefined,
   ownExample: boolean,
+  wordsWith: (kanji: string) => RefWord[],
 ): WordReference {
   const m = matchWord(ref, word, choice);
   return {
     match: m.outcome,
     dictionary: entryPayload(ref, m, !ownExample),
     candidates: candidatePayload(m),
-    kanji: kanjiPayload(ref, m.written),
+    kanji: kanjiPayload(ref, m.written, wordsWith),
   };
 }
