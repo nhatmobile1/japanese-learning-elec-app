@@ -25,6 +25,8 @@ describe('dictionary labels', () => {
   test('kun readings', () => {
     expect(kunParts('ひ.く')).toEqual({ stem: 'ひ', okurigana: 'く' }); expect(kunParts('かみ')).toEqual({ stem: 'かみ', okurigana: '' });
     expect(kunParts('-だ.す')).toEqual({ stem: '〜だ', okurigana: 'す' }); expect(kunParts('で-')).toEqual({ stem: 'で〜', okurigana: '' });
+    expect(kunParts('ひ.き-')).toEqual({ stem: 'ひ', okurigana: 'き〜' });
+    expect(kunParts('-び.き')).toEqual({ stem: '〜び', okurigana: 'き' });
   });
   test('school grades', () => {
     expect([1, 6, 8, 9, 10, 7, null].map(gradeLabel)).toEqual(['taught in grade 1', 'taught in grade 6', 'taught in secondary school', 'used in names', 'used in names', null, null]);

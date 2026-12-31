@@ -90,8 +90,8 @@ export function formLabel(info: string[]): string | null {
 
 /** Splits a kanji's kun reading: what follows the `.` is okurigana, an outer `-` shows as `〜`. */
 export function kunParts(reading: string): { stem: string; okurigana: string } {
-  const [stem, ...rest] = reading.split('.');
-  return { stem: stem.replace(/^-|-$/g, '〜'), okurigana: rest.join('.') };
+  const [stem, ...rest] = reading.replace(/^-|-$/g, '〜').split('.');
+  return { stem, okurigana: rest.join('.') };
 }
 
 export function gradeLabel(grade: number | null): string | null {
