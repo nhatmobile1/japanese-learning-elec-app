@@ -1240,7 +1240,7 @@ button.wd-date:hover:not(:disabled) {
   list-style: none;
 }
 
-/* The meaning is what gets cut; the button clips a term too long for a line of its own. */
+/* The meaning is cut first, then the reading; the word only when it is too long for a line of its own. */
 .kj-word {
   display: flex;
   align-items: baseline;
@@ -1260,11 +1260,11 @@ button.wd-date:hover:not(:disabled) {
 
 .kj-word-term,
 .kj-word-reading {
-  flex: none;
   white-space: nowrap;
 }
 
 .kj-word-term {
+  flex: none;
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1273,6 +1273,10 @@ button.wd-date:hover:not(:disabled) {
 }
 
 .kj-word-reading {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 12px;
   color: var(--ink2);
 }

@@ -56,6 +56,28 @@ describe('来る written with its kanji', () => {
   });
 });
 
+describe('a reading that does not fit the written form', () => {
+  test('gives no table when the kana before 来る are not in the reading', () => {
+    expect(conjugate('vk', 'あったま来る', 'あたまにくる')).toBeNull();
+  });
+  test('keeps the table of a 来る word whose reading fits', () => {
+    expect(conjugate('vk', '頭に来る', 'あたまにくる')![0]).toEqual({
+      row: 'plain', affirmative: { text: '頭に来る', reading: 'あたまにくる' }, negative: { text: '頭に来ない', reading: 'あたまにこない' },
+    });
+    expect(conjugate('vk', '持って来る', 'もってくる')).toHaveLength(11);
+    // Katakana in the form, hiragana in the reading.
+    expect(conjugate('vk', 'ピンと来る', 'ぴんとくる')).toHaveLength(11);
+    expect(conjugate('vk', '来る', 'くる')).toHaveLength(11);
+  });
+  test('checks an いい-adjective written with kanji the same way, for both endings', () => {
+    expect(conjugate('adj-ix', '気持ち良い', 'きもちいい')).toHaveLength(5);
+    expect(conjugate('adj-ix', '気持ち良い', 'きぶんいい')).toBeNull();
+    expect(conjugate('adj-ix', '気持ち良い', 'きもちよい')).toHaveLength(5);
+    expect(conjugate('adj-ix', '気持ち良い', 'きぶんよい')).toBeNull();
+    expect(conjugate('adj-ix', '格好良い', 'かっこいい')).toHaveLength(5);
+  });
+});
+
 describe('verbs with rows left out', () => {
   test('する after が or を has no Potential row', () => {
     expect(rows('vs-i', '気がする')).toEqual(VERB.filter((r) => r !== 'potential'));
@@ -136,7 +158,7 @@ test('the words next to those exclusions keep their tables', () => {
 
 describe('wordForms', () => {
   const input = (over: Partial<FormsInput>): FormsInput =>
-    ({ noted: over.form ?? '', shortened: false, form: '', reading: null, senses: [], suruEntries: [], ...over });
+    ({ noted: over.form ?? '', shortened: false, form: '', reading: null, senses: [], suruEntries: [], mayBePolite: false, ...over });
   const plain = (over: Partial<FormsInput>) => wordForms(input(over))?.[0].affirmative.text;
 
   test('a noun noted with する or します is a する-verb', () => {
@@ -155,14 +177,27 @@ describe('wordForms', () => {
     expect(noted([])).toBe('供する');
     expect(wordForms(input({ noted: '供します', shortened: true, form: '供', suruEntries: [['vs-s']], senses: [['n', 'vs']] }))).toBeNull();
   });
+  test('a します note that may be a polite す-verb gets no table', () => {
+    const sugo = (over: Partial<FormsInput>) =>
+      plain({ noted: 'すごします', shortened: true, form: 'すご', senses: [['n', 'vs']], ...over });
+    expect(wordForms(input({ noted: 'すごします', shortened: true, form: 'すご', senses: [['n', 'vs']], mayBePolite: true }))).toBeNull();
+    expect(sugo({ mayBePolite: false })).toBe('すごする');
+    // Noted with する it cannot be a polite form.
+    expect(sugo({ noted: 'すごする', mayBePolite: true })).toBe('すごする');
+  });
   test('the same noun noted without する gets no table', () =>
     expect(wordForms(input({ form: '勉強', senses: [['n', 'vs', 'vt']] }))).toBeNull());
   test('a な-adjective noted with な is conjugated without it', () =>
     expect(plain({ noted: '静かな', shortened: true, form: '静か', senses: [['adj-na']] })).toBe('静かだ'));
-  test('the class is the first supported code of the first sense shown', () => {
+  test('the class is the supported code of the first sense shown', () => {
     expect(plain({ form: '上手', senses: [['adj-na', 'n']] })).toBe('上手だ');
     expect(plain({ form: '元気', senses: [['n', 'adj-na'], ['n']] })).toBe('元気だ');
     expect(wordForms(input({ form: '気付く', senses: [['v5k', 'vi']] }))).toEqual(conjugate('v5k', '気付く', null));
+  });
+  test('a first sense with two supported classes gets no table', () => {
+    expect(wordForms(input({ form: '勝つる', senses: [['v1', 'v5r']] }))).toBeNull();
+    expect(wordForms(input({ form: '厭う', senses: [['v5u', 'v5u-s', 'vt']] }))).toBeNull();
+    expect(plain({ form: '食べる', senses: [['v1', 'vt']] })).toBe('食べる');
   });
   test('a class met only in a later sense does not count', () =>
     expect(wordForms(input({ form: 'まだ', senses: [['adv'], ['adv'], ['adv'], ['adv'], ['adj-na']] }))).toBeNull());

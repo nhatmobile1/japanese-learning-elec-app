@@ -102,6 +102,24 @@ function suruEntries(ref: Reference, m: MatchResult, form: string): string[][] {
     .map((entry) => entry.senses.flatMap((s) => s.pos));
 }
 
+/** For a noun noted with します: whether the note may instead be the polite form of the す-verb `${form}す`. */
+function mayBePolite(ref: Reference, m: MatchResult, entry: DictEntry, form: string): boolean {
+  if (!m.shortened || !m.written.endsWith('します')) return false;
+  const text = `${form}す`;
+  const verbs = [...new Set([...ref.seqsByText(text, 'k'), ...ref.seqsByText(text, 'r')])]
+    .map((seq) => ref.entry(seq))
+    .filter((e) => e !== null)
+    .filter((e) => e.senses.some((s) => s.pos.includes('v5s')));
+  if (verbs.length === 0) return false;
+  // すごします: written in kana, nothing tells it from 過ごす.
+  if (!hasKanji(form)) return true;
+  // 引越します may be 引越す, read ひっこす like the noun; 指示す is read さししめす, unlike 指示.
+  const stems = new Set(verbs.flatMap((e) => e.readings)
+    .filter((r) => r.text.endsWith('す'))
+    .map((r) => kataToHira(`${r.text.slice(0, -1)}し`)));
+  return entry.readings.some((r) => stems.has(kataToHira(r.text)));
+}
+
 export function entryPayload(ref: Reference, m: MatchResult, withExample: boolean): RefEntry | null {
   if (!m.entry || !m.matched) return null;
   const { entry } = m;
@@ -128,6 +146,7 @@ export function entryPayload(ref: Reference, m: MatchResult, withExample: boolea
       reading: formsReading(entry, own),
       senses: senses.map((s) => s.pos),
       suruEntries: suruEntries(ref, m, m.matched.form),
+      mayBePolite: mayBePolite(ref, m, entry, m.matched.form),
     }),
   };
 }

@@ -3,6 +3,7 @@
  * 2026-12-31 §6). Nothing is stored. A wrong form is worse than none, so a word the rules do not
  * fit gets no table.
  */
+import { hasKanji, kataToHira } from '../lib/japanese.js';
 import type { FormRowKey, RefFormRow } from './types.js';
 
 export const FORMS_CLASSES = ['v1', 'v1-s', 'v5b', 'v5g', 'v5k', 'v5k-s', 'v5m', 'v5n', 'v5r', 'v5r-i', 'v5s', 'v5t', 'v5u', 'v5u-s', 'v5aru', 'vk', 'vs-i', 'adj-i', 'adj-ix', 'adj-na'] as const;
@@ -197,6 +198,12 @@ function fits(cls: FormsClass, form: string): boolean {
   return true;
 }
 
+/** True when the kana written at the end of `before` are how `read` ends, katakana folded. */
+function kanaFit(before: string, read: string): boolean {
+  const run = /[ぁ-ゟァ-ヺー-ヿ]*$/.exec(before)![0];
+  return kataToHira(read).endsWith(kataToHira(run));
+}
+
 /**
  * The table of `form` conjugated as `cls`, or null when it gets none. `reading` is the reading of
  * `form`; only 来る and an いい-adjective written with kanji need it.
@@ -213,6 +220,8 @@ export function conjugate(cls: FormsClass, form: string, reading: string | null)
       if (!reading?.endsWith('くる')) return null;
       // Written with the kanji, the first kana of each is 来.
       const readStem = reading.slice(0, -2);
+      // あったま来る is not read あたまにくる: a reading of another spelling would show in every cell.
+      if (!kanaFit(s, readStem)) return null;
       return table(kuru((kana) => `${s}来${kana.slice(1)}`), kuru((kana) => readStem + kana));
     }
     case 'vs-i':
@@ -222,6 +231,9 @@ export function conjugate(cls: FormsClass, form: string, reading: string | null)
     case 'adj-ix':
       if (form.endsWith('いい')) return table(iiAdjective(form));
       if (form.endsWith('よい')) return table(iAdjective(form));
+      // 気持ち良い is not read きぶんいい: the kana before the kanji must be in the reading.
+      if (hasKanji(form.slice(-2, -1)) && reading && /(いい|よい)$/.test(reading)
+        && !kanaFit(form.slice(0, -2), reading.slice(0, -2))) return null;
       // Written with kanji (良い), the reading says which of the two it is.
       if (reading?.endsWith('いい')) return table(iAdjective(form), iiAdjective(reading));
       return reading?.endsWith('よい') ? table(iAdjective(form)) : null;
@@ -246,15 +258,19 @@ export interface FormsInput {
   senses: string[][];
   /** The word-type codes of each dictionary entry spelled `${form}する`, all its senses together. Empty when there is none. */
   suruEntries: string[][];
+  /** True when the note may be the polite form of a す-verb: すごします is 過ごす, not a する-verb. */
+  mayBePolite: boolean;
 }
 
 const isFormsClass = (code: string): code is FormsClass => (FORMS_CLASSES as readonly string[]).includes(code);
 
 /** The table of one of the owner's words, or null when it gets none. */
-export function wordForms({ noted, shortened, form, reading, senses, suruEntries }: FormsInput): RefFormRow[] | null {
+export function wordForms({ noted, shortened, form, reading, senses, suruEntries, mayBePolite }: FormsInput): RefFormRow[] | null {
   if (senses.length === 0) return null;
   // A noun noted with する is a する-verb, whatever the entry's senses say it is.
   if (shortened && /(する|します)$/.test(noted)) {
+    // すごします is 過ごす in the polite form: すごする would be wrong.
+    if (noted.endsWith('します') && mayBePolite) return null;
     // 供します is 供する, which has its own entry as a special verb: 供できる would be wrong.
     const special = suruEntries.some((pos) => pos.includes('vs-s') || pos.includes('vs-c') || !pos.includes('vs-i'));
     return special ? null : conjugate('vs-i', `${form}する`, null);
@@ -262,6 +278,9 @@ export function wordForms({ noted, shortened, form, reading, senses, suruEntries
   // 愛す and 達す are filed under an ordinary class they only partly follow.
   if (senses.some((pos) => pos.includes('vs-c'))) return null;
   // Only the first sense counts: まだ is a な-adjective in its fifth, and まだに is not a word.
-  const cls = senses[0].find(isFormsClass);
-  return cls ? conjugate(cls, form, reading) : null;
+  const classes = new Set(senses[0].filter(isFormsClass));
+  // 厭う is filed as both v5u and v5u-s: which of the two it follows is not certain.
+  if (classes.size !== 1) return null;
+  const [cls] = classes;
+  return conjugate(cls, form, reading);
 }

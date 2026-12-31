@@ -138,6 +138,16 @@ describe('the forms', () => {
     const unread = { ...KURU, readings: [KURU.readings[0]] };
     expect(entryPayload(ref, matched(unread, '来る', null), false)!.forms).toBeNull();
   });
+  test('the own reading is used over the first of the entry', () => {
+    const II: DictEntry = {
+      seq: 2, kanji: [form('良い')],
+      readings: ['よい', 'いい'].map((text) => ({ ...form(text), restr: [], noKanji: false })),
+      senses: [sense(['adj-ix'])],
+    };
+    // Built with よい the cells carry no reading; only the own いい gives them one.
+    expect(entryPayload(ref, matched(II, '良い', 'いい'), false)!.forms![0].affirmative).toEqual({ text: '良い', reading: 'いい' });
+    expect(entryPayload(ref, matched(II, '良い', null), false)!.forms![0].affirmative).toEqual({ text: '良い', reading: null });
+  });
 });
 
 describe('a noun noted with します', () => {
@@ -146,15 +156,25 @@ describe('a noun noted with します', () => {
     seq, kanji: [form(written)], readings: [{ ...form(read), restr: [], noKanji: false }],
     senses: [{ pos, stagk: [], stagr: [], gloss: [{ text: 'x' }], field: [], misc: [], dial: [], info: [], xref: [], ant: [], lsource: [] }],
   });
-  /** 供 has a する verb of its own, filed as special; 愛用 has none. */
+  /**
+   * 供 has a する verb of its own, filed as special; 愛用 has none. すご, 引越 and 指示 each have a す-verb
+   * spelled or read like the noun with す; only 指示す is read unlike it.
+   */
   const entries = [
     entry(9000001, '供', 'きょう', ['n', 'vs']),
     entry(9000002, '供する', 'きょうする', ['vs-s', 'vt']),
     entry(9000003, '愛用', 'あいよう', ['n', 'vs']),
+    entry(9000004, '凄', 'すご', ['n', 'vs']),
+    entry(9000005, '過ごす', 'すごす', ['v5s', 'vt']),
+    entry(9000006, '引越', 'ひっこし', ['n', 'vs']),
+    entry(9000007, '引越す', 'ひっこす', ['v5s', 'vi']),
+    entry(9000008, '指示', 'しじ', ['n', 'vs']),
+    entry(9000009, '指示す', 'さししめす', ['v5s', 'vt']),
   ];
   const stub = {
     seqsByText: (text: string, kind: string) =>
       entries.filter((e) => (kind === 'k' ? e.kanji : e.readings).some((f) => f.text === text)).map((e) => e.seq),
+    seqsByFoldedReading: () => [],
     entry: (seq: number) => entries.find((e) => e.seq === seq) ?? null,
     links: () => [],
   } as unknown as Reference;
@@ -165,6 +185,18 @@ describe('a noun noted with します', () => {
   });
   test('gets the する table when there is no such entry', () => {
     expect(payload('愛用します').forms![0].affirmative.text).toBe('愛用する');
+  });
+  test('gets no table when that verb is found only through its reading', () => {
+    expect(payload('きょうします')).toMatchObject({ seq: 9000001, forms: null });
+  });
+  test('gets no table when it is written in kana and may be a polite す-verb', () => {
+    expect(payload('すごします')).toMatchObject({ seq: 9000004, spelling: { form: 'すご' }, forms: null });
+  });
+  test('gets no table when the noun is read as the す-verb stem', () => {
+    expect(payload('引越します')).toMatchObject({ seq: 9000006, forms: null });
+  });
+  test('keeps its table when the す-verb spelled like it is read otherwise', () => {
+    expect(payload('指示します').forms![0].affirmative.text).toBe('指示する');
   });
 });
 
