@@ -27,16 +27,20 @@ interface Own {
   /** Null when the word matched through a reading. */
   written: string | null;
   reading: string | null;
-  /** The own reading, when it is one of the entry's. */
+  /** The own reading as the entry spells it, when it is one of the entry's. */
   entryReading: DictReading | null;
 }
 
 function ownOf(m: MatchResult, { entry, form, kind }: Candidate): Own {
   const reading = kind === 'k' ? m.reading : m.form;
+  // The notes index keeps readings in hiragana, so one the entry has only in katakana is found by its fold.
+  const fold = reading === null ? null : kataToHira(reading);
   return {
     written: kind === 'k' ? form : null,
     reading,
-    entryReading: entry.readings.find((r) => r.text === reading) ?? null,
+    entryReading: entry.readings.find((r) => r.text === reading)
+      ?? entry.readings.find((r) => kataToHira(r.text) === fold)
+      ?? null,
   };
 }
 

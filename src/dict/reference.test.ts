@@ -5,6 +5,7 @@ import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { afterAll, afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
 import { openReference, type Reference } from './reference.js';
+import { createReferenceSchema } from './schema.js';
 import { makeFixtureReference } from '../../tests/dictFixture.js';
 
 let dir: string;
@@ -96,6 +97,32 @@ describe('Reference', () => {
       ja: '髪を切りたい。', en: 'I want to cut my hair.',
     });
     expect(ref.links('ない')).toEqual([]);
+  });
+
+  test('puts the best sentence first whichever reading or entry it is filed under', () => {
+    const file = path.join(dir, 'groups.db');
+    const db = new DatabaseSync(file);
+    createReferenceSchema(db, false);
+    const meta = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
+    for (const [key, value] of [['format', '1'], ['built_at', '2026-12-05T10:00:00.000Z'], ['sources', '[]']]) meta.run(key, value);
+    const sentence = db.prepare("INSERT INTO sentence (id, ja_id, en_id, ja, en) VALUES (?, 0, 0, ?, '')");
+    const link = db.prepare('INSERT INTO sentence_link (headword, reading, checked, sentence) VALUES (?, ?, ?, ?)');
+    const add = (id: number, ja: string, headword: string, reading: string | null, checked: number) => {
+      sentence.run(id, ja);
+      link.run(headword, reading, checked, id);
+    };
+    // Stored group by group, as the build does.
+    add(1, '紙だ。', '紙', null, 0);
+    add(2, 'これは白い紙です。', '紙', 'かみ', 1);
+    add(5, '髪が長いですね。', '髪', null, 0);
+    add(4, '髪が長い。', '髪', 'かみ', 0);
+    add(3, '髪を切る。', '髪', 'カミ', 0);
+    db.close();
+
+    const ref = opened(file, null)!;
+    expect(ref.links('紙').map((l) => l.ja)).toEqual(['これは白い紙です。', '紙だ。']);
+    // Unchecked: the shorter first, then the earlier in the file.
+    expect(ref.links('髪').map((l) => l.ja)).toEqual(['髪を切る。', '髪が長い。', '髪が長いですね。']);
   });
 });
 

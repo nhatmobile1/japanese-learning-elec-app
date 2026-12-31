@@ -6,6 +6,7 @@ import { makeFixtureReference } from '../../tests/dictFixture.js';
 import { matchWord } from './match.js';
 import { candidatePayload, entryPayload, hasOwnExample, kanjiPayload, wordReference } from './present.js';
 import { openReference, type Reference, type StoredLink } from './reference.js';
+import type { DictEntry, DictSense } from './types.js';
 
 let dir: string;
 let ref: Reference;
@@ -180,6 +181,66 @@ describe('candidatePayload', () => {
     expect(candidates('かみ', null, 'paper, hair', null)).toHaveLength(4);
     expect(candidates('引き出し', 'ひきだし', 'drawer')).toEqual([]);
     expect(candidates('たべもの', null, 'food')).toEqual([]);
+  });
+});
+
+describe('a reading the dictionary writes in katakana', () => {
+  const form = (text: string) => ({ text, info: [], pri: [] });
+  const reading = (text: string) => ({ ...form(text), restr: [], noKanji: false });
+  const sense = (gloss: string, kept: Partial<DictSense> = {}): DictSense => ({
+    pos: ['n'], stagk: [], stagr: [], gloss: [{ text: gloss }], field: [], misc: [], dial: [], info: [],
+    xref: [], ant: [], lsource: [], ...kept,
+  });
+  /** An invented entry written 仮語 or 仮後, each reading having a sense of its own. */
+  const entry = (seq: number, readings: string[], senses: DictSense[]): DictEntry =>
+    ({ seq, kanji: [form('仮語'), form('仮後')], readings: readings.map(reading), senses });
+
+  /** 仮語（かご） matched against `entries` alone. */
+  function matched(entries: DictEntry[], gloss: string) {
+    const stub = {
+      seqsByText: (text: string, kind: string) => (kind === 'k' && text === '仮語' ? entries.map((e) => e.seq) : []),
+      entry: (seq: number) => entries.find((e) => e.seq === seq) ?? null,
+      links: () => [],
+    } as unknown as Reference;
+    return { stub, m: matchWord(stub, { term: '仮語', reading: 'かご', gloss }) };
+  }
+
+  function payload(readings: string[]) {
+    const { stub, m } = matched([entry(9000010, readings, [
+      sense('first', { stagr: ['カゴ'] }), sense('second', { stagr: ['ケゴ'] }), sense('third', { stagr: ['かご'] }),
+    ])], 'first');
+    return entryPayload(stub, m, true)!;
+  }
+
+  test('is the own reading of a word noted in hiragana, so senses kept for another one are left out', () => {
+    const d = payload(['ケゴ', 'カゴ']);
+    expect(d.senses.map((s) => s.glosses)).toEqual([['first']]);
+    expect(d.readingsAreAll).toBe(false);
+  });
+
+  test('is still listed under "Also read", by decision: no other row shows the katakana spelling', () => {
+    expect(payload(['ケゴ', 'カゴ']).alsoRead.map((r) => r.text)).toEqual(['ケゴ', 'カゴ']);
+  });
+
+  test('gives way to the same reading in hiragana', () => {
+    const d = payload(['カゴ', 'かご']);
+    expect(d.senses.map((s) => s.glosses)).toEqual([['third']]);
+    expect(d.alsoRead.map((r) => r.text)).toEqual(['カゴ']);
+  });
+
+  test('trims a candidate to the senses of the own form and reading', () => {
+    const { m } = matched([
+      entry(9000010, ['ケゴ', 'カゴ'], [
+        sense('one', { pos: ['vs'], stagk: ['仮後'] }), sense('two', { pos: ['vt'], stagr: ['ケゴ'] }),
+        sense('three', { pos: ['adj-na'], stagk: ['仮語'], stagr: ['カゴ'] }), sense('four'),
+      ]),
+      entry(9000020, ['かご'], [sense('five', { stagk: ['仮後'] }), sense('six', { pos: ['int'] })]),
+    ], 'unlike any');
+    expect(m.outcome).toBe('ambiguous');
+    expect(candidatePayload(m)).toMatchObject([
+      { seq: 9000010, reading: 'カゴ', pos: ['adj-na'], senses: [['three'], ['four']], senseCount: 2 },
+      { seq: 9000020, reading: 'かご', pos: ['int'], senses: [['six']], senseCount: 1 },
+    ]);
   });
 });
 

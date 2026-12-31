@@ -50,7 +50,7 @@ export class Reference {
       this.headwordLinks = this.db.prepare(
         `SELECT l.headword, l.reading, l.seq, l.checked, s.ja, s.en
          FROM sentence_link l JOIN sentence s ON s.id = l.sentence
-         WHERE l.headword = ? ORDER BY l.rowid`,
+         WHERE l.headword = ? ORDER BY l.checked DESC, length(s.ja), s.id`,
       );
     } catch (err) {
       this.db.close();
@@ -83,7 +83,7 @@ export class Reference {
     return [...new Set(this.kanjiParts.all(literal).map((row) => row.display as string))];
   }
 
-  /** In stored order, which is best first. */
+  /** Best first, as the build orders them: checked, then the shorter sentence, then the earlier one. */
   links(headword: string): StoredLink[] {
     return this.headwordLinks.all(headword).map((row) => ({
       headword: row.headword as string,
