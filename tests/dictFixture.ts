@@ -142,6 +142,155 @@ export const JMDICT_XML = `<?xml version="1.0" encoding="UTF-8"?>
 </JMdict>
 `;
 
+export const KANJIDIC_XML = `<?xml version="1.0" encoding="UTF-8"?>
+<kanjidic2>
+<header><date_of_creation>2026-12-02</date_of_creation></header>
+<character>
+<literal>引</literal>
+<misc><grade>2</grade><stroke_count>4</stroke_count></misc>
+<reading_meaning>
+<rmgroup>
+<reading r_type="ja_on">イン</reading><reading r_type="ja_kun">ひ.く</reading><reading r_type="ja_kun">ひ.ける</reading>
+<meaning>pull</meaning><meaning>tug</meaning><meaning>jerk</meaning><meaning m_lang="fr">tirer</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+<character>
+<literal>出</literal>
+<misc><grade>1</grade><stroke_count>5</stroke_count></misc>
+<reading_meaning>
+<rmgroup>
+<reading r_type="ja_on">シュツ</reading><reading r_type="ja_on">スイ</reading><reading r_type="ja_kun">で.る</reading><reading r_type="ja_kun">-で</reading><reading r_type="ja_kun">だ.す</reading><reading r_type="ja_kun">-だ.す</reading><reading r_type="ja_kun">い.でる</reading><reading r_type="ja_kun">い.だす</reading>
+<meaning>exit</meaning><meaning>leave</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+<character>
+<literal>休</literal>
+<misc><grade>1</grade><stroke_count>6</stroke_count></misc>
+<query_code><q_code qc_type="skip">1-2-4</q_code></query_code>
+<reading_meaning>
+<rmgroup>
+<reading r_type="ja_on">キュウ</reading><reading r_type="ja_kun">やす.む</reading><reading r_type="ja_kun">やす.まる</reading><reading r_type="ja_kun">やす.める</reading>
+<meaning>rest</meaning><meaning>day off</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+<character>
+<literal>紙</literal>
+<misc><grade>2</grade><stroke_count>10</stroke_count></misc>
+<reading_meaning>
+<rmgroup>
+<reading r_type="ja_on">シ</reading><reading r_type="ja_kun">かみ</reading>
+<meaning>paper</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+<character>
+<literal>辛</literal>
+<misc><grade>8</grade><stroke_count>7</stroke_count></misc>
+<reading_meaning>
+<rmgroup>
+<reading r_type="ja_on">シン</reading><reading r_type="ja_kun">から.い</reading><reading r_type="ja_kun">つら.い</reading>
+<meaning>spicy</meaning><meaning>bitter</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+<character>
+<literal>亘</literal>
+<misc><grade>9</grade><stroke_count>6</stroke_count><stroke_count>5</stroke_count></misc>
+<reading_meaning>
+<rmgroup>
+<reading r_type="ja_on">コウ</reading><reading r_type="ja_kun">わた.る</reading>
+<meaning>span</meaning><meaning>range</meaning>
+</rmgroup>
+</reading_meaning>
+</character>
+</kanjidic2>
+`;
+
+export const KRAD_TEXT = `# invented KRADFILE lines
+引 : ｜ 弓
+出 : ｜ 山 凵
+休 : 化 木
+紙 : 糸 氏 幺 小
+辛 : 立 十 辛
+限 : 阡 艮 邦
+`;
+
+export const RADK_TEXT = `# invented RADKFILE lines
+$ 化 2 js01
+化
+$ 个 2 js02
+个
+$ 并 2 js07
+并
+$ 刈 2 3331
+刈
+$ 乞 2 js10
+乞
+$ 込 3 6134
+込
+$ 尚 3 js04
+尚
+$ 忙 3 3D38
+忙
+$ 扎 3 3F37
+扎
+$ 汁 3 4653
+汁
+$ 犯 3 4A6D
+犯
+$ 艾 3 js03
+艾
+$ 邦 3 kozatoR
+邦
+$ 阡 3 kozatoL
+阡
+$ 老 4 js05
+老
+$ 杰 4 4944
+杰
+$ 礼 4 504B
+礼
+$ 疔 5 4D46
+疔
+$ 禹 5 5072
+禹
+$ 初 5 5C33
+初
+$ 買 5 5474
+買
+$ 滴 11 3557
+滴
+$ ｜ 1
+｜
+$ 十 2
+十
+$ 凵 2
+凵
+$ 弓 3
+弓
+$ 山 3
+山
+$ 幺 3
+幺
+$ 小 3
+小
+$ 木 4
+木
+$ 氏 4
+氏
+$ 立 5
+立
+$ 糸 6
+糸
+$ 艮 6
+艮
+$ 辛 7
+辛
+`;
+
 let eucJpBytes: Map<string, number[]> | null = null;
 
 /** The inverse of the EUC-JP decoder, for writing test sources: Node has no EUC-JP encoder. */
