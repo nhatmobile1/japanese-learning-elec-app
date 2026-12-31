@@ -1,0 +1,117 @@
+import { describe, expect, test } from 'vitest';
+import { conjugate, type FormsClass } from './forms.js';
+
+type Args = [FormsClass, string, (string | null)?];
+/** Each row as "affirmative/negative" in table order; a row with no negative ends in "/". */
+const cells = (...[cls, form, reading = null]: Args) =>
+  conjugate(cls, form, reading)?.map((r) => `${r.affirmative.text}/${r.negative?.text ?? ''}`).join(' ');
+const readings = (...[cls, form, reading = null]: Args) =>
+  conjugate(cls, form, reading)?.map((r) => `${r.affirmative.reading ?? ''}/${r.negative?.reading ?? ''}`).join(' ');
+const rows = (...[cls, form, reading = null]: Args) => conjugate(cls, form, reading)?.map((r) => r.row);
+
+const VERB = ['plain', 'polite', 'past', 'te', 'potential', 'passive', 'causative', 'causative-passive', 'volitional', 'ba', 'imperative'];
+const SEVEN = ['plain', 'polite', 'past', 'te', 'volitional', 'ba', 'imperative'];
+const KURU = 'くる/こない きます/きません きた/こなかった きて/こなくて こられる/こられない こられる/こられない こさせる/こさせない こさせられる/こさせられない こよう/ くれば/こなければ こい/くるな';
+
+describe('verbs with all eleven rows', () => {
+  test.each<[FormsClass, string, string]>([
+    ['v5k', '書く', '書く/書かない 書きます/書きません 書いた/書かなかった 書いて/書かなくて 書ける/書けない 書かれる/書かれない 書かせる/書かせない 書かされる/書かされない 書こう/ 書けば/書かなければ 書け/書くな'],
+    ['v5g', '泳ぐ', '泳ぐ/泳がない 泳ぎます/泳ぎません 泳いだ/泳がなかった 泳いで/泳がなくて 泳げる/泳げない 泳がれる/泳がれない 泳がせる/泳がせない 泳がされる/泳がされない 泳ごう/ 泳げば/泳がなければ 泳げ/泳ぐな'],
+    ['v5s', '話す', '話す/話さない 話します/話しません 話した/話さなかった 話して/話さなくて 話せる/話せない 話される/話されない 話させる/話させない 話させられる/話させられない 話そう/ 話せば/話さなければ 話せ/話すな'],
+    ['v5t', '待つ', '待つ/待たない 待ちます/待ちません 待った/待たなかった 待って/待たなくて 待てる/待てない 待たれる/待たれない 待たせる/待たせない 待たされる/待たされない 待とう/ 待てば/待たなければ 待て/待つな'],
+    ['v5n', '死ぬ', '死ぬ/死なない 死にます/死にません 死んだ/死ななかった 死んで/死ななくて 死ねる/死ねない 死なれる/死なれない 死なせる/死なせない 死なされる/死なされない 死のう/ 死ねば/死ななければ 死ね/死ぬな'],
+    ['v5b', '遊ぶ', '遊ぶ/遊ばない 遊びます/遊びません 遊んだ/遊ばなかった 遊んで/遊ばなくて 遊べる/遊べない 遊ばれる/遊ばれない 遊ばせる/遊ばせない 遊ばされる/遊ばされない 遊ぼう/ 遊べば/遊ばなければ 遊べ/遊ぶな'],
+    ['v5m', '読む', '読む/読まない 読みます/読みません 読んだ/読まなかった 読んで/読まなくて 読める/読めない 読まれる/読まれない 読ませる/読ませない 読まされる/読まされない 読もう/ 読めば/読まなければ 読め/読むな'],
+    ['v5r', '帰る', '帰る/帰らない 帰ります/帰りません 帰った/帰らなかった 帰って/帰らなくて 帰れる/帰れない 帰られる/帰られない 帰らせる/帰らせない 帰らされる/帰らされない 帰ろう/ 帰れば/帰らなければ 帰れ/帰るな'],
+    ['v5u', '買う', '買う/買わない 買います/買いません 買った/買わなかった 買って/買わなくて 買える/買えない 買われる/買われない 買わせる/買わせない 買わされる/買わされない 買おう/ 買えば/買わなければ 買え/買うな'],
+    ['v5k-s', '行く', '行く/行かない 行きます/行きません 行った/行かなかった 行って/行かなくて 行ける/行けない 行かれる/行かれない 行かせる/行かせない 行かされる/行かされない 行こう/ 行けば/行かなければ 行け/行くな'],
+    ['v5u-s', '問う', '問う/問わない 問います/問いません 問うた/問わなかった 問うて/問わなくて 問える/問えない 問われる/問われない 問わせる/問わせない 問わされる/問わされない 問おう/ 問えば/問わなければ 問え/問うな'],
+    ['v1', '食べる', '食べる/食べない 食べます/食べません 食べた/食べなかった 食べて/食べなくて 食べられる/食べられない 食べられる/食べられない 食べさせる/食べさせない 食べさせられる/食べさせられない 食べよう/ 食べれば/食べなければ 食べろ/食べるな'],
+    ['v1', '見る', '見る/見ない 見ます/見ません 見た/見なかった 見て/見なくて 見られる/見られない 見られる/見られない 見させる/見させない 見させられる/見させられない 見よう/ 見れば/見なければ 見ろ/見るな'],
+    ['v1-s', 'くれる', 'くれる/くれない くれます/くれません くれた/くれなかった くれて/くれなくて くれられる/くれられない くれられる/くれられない くれさせる/くれさせない くれさせられる/くれさせられない くれよう/ くれれば/くれなければ くれ/くれるな'],
+    ['vk', 'くる', KURU],
+    ['vs-i', 'する', 'する/しない します/しません した/しなかった して/しなくて できる/できない される/されない させる/させない させられる/させられない しよう/ すれば/しなければ しろ/するな'],
+    ['vs-i', '勉強する', '勉強する/勉強しない 勉強します/勉強しません 勉強した/勉強しなかった 勉強して/勉強しなくて 勉強できる/勉強できない 勉強される/勉強されない 勉強させる/勉強させない 勉強させられる/勉強させられない 勉強しよう/ 勉強すれば/勉強しなければ 勉強しろ/勉強するな'],
+  ])('%s %s', (cls, form, expected) => {
+    expect(cells(cls, form)).toBe(expected);
+    expect(rows(cls, form)).toEqual(VERB);
+    expect(readings(cls, form)).toBe(VERB.map(() => '/').join(' '));
+  });
+});
+
+describe('来る written with its kanji', () => {
+  test('writes 来 for the first kana and gives each cell its reading', () => {
+    expect(cells('vk', '来る', 'くる')).toBe('来る/来ない 来ます/来ません 来た/来なかった 来て/来なくて 来られる/来られない 来られる/来られない 来させる/来させない 来させられる/来させられない 来よう/ 来れば/来なければ 来い/来るな');
+    expect(readings('vk', '来る', 'くる')).toBe(KURU);
+  });
+  test('keeps what comes before 来る, in the form and in the reading', () => {
+    const te = conjugate('vk', '持って来る', 'もってくる')![3];
+    expect(te).toEqual({
+      row: 'te', affirmative: { text: '持って来て', reading: 'もってきて' }, negative: { text: '持って来なくて', reading: 'もってこなくて' },
+    });
+  });
+  test('gives no table without a reading that ends in くる', () => {
+    expect(conjugate('vk', '来る', null)).toBeNull();
+    expect(conjugate('vk', '来る', 'きたる')).toBeNull();
+  });
+});
+
+describe('verbs with rows left out', () => {
+  test('する after が or を has no Potential row', () => {
+    expect(rows('vs-i', '気がする')).toEqual(VERB.filter((r) => r !== 'potential'));
+    expect(rows('vs-i', '買い物をする')).toEqual(VERB.filter((r) => r !== 'potential'));
+    expect(cells('vs-i', '気がする')).toBe('気がする/気がしない 気がします/気がしません 気がした/気がしなかった 気がして/気がしなくて 気がされる/気がされない 気がさせる/気がさせない 気がさせられる/気がさせられない 気がしよう/ 気がすれば/気がしなければ 気がしろ/気がするな');
+  });
+  test('ある', () => {
+    expect(rows('v5r-i', 'ある')).toEqual(SEVEN);
+    expect(cells('v5r-i', 'ある')).toBe('ある/ない あります/ありません あった/なかった あって/なくて あろう/ あれば/なければ あれ/あるな');
+    expect(cells('v5r-i', '気がある')).toBe('気がある/気がない 気があります/気がありません 気があった/気がなかった 気があって/気がなくて 気があろう/ 気があれば/気がなければ 気があれ/気があるな');
+  });
+  test('いらっしゃる and its like', () => {
+    expect(rows('v5aru', 'いらっしゃる')).toEqual(SEVEN);
+    expect(cells('v5aru', 'いらっしゃる')).toBe('いらっしゃる/いらっしゃらない いらっしゃいます/いらっしゃいません いらっしゃった/いらっしゃらなかった いらっしゃって/いらっしゃらなくて いらっしゃろう/ いらっしゃれば/いらっしゃらなければ いらっしゃい/いらっしゃるな');
+    expect(cells('v5aru', 'くださる')).toBe('くださる/くださらない くださいます/くださいません くださった/くださらなかった くださって/くださらなくて くださろう/ くだされば/くださらなければ ください/くださるな');
+  });
+});
+
+describe('adjectives', () => {
+  const ADJ = ['plain', 'past', 'te', 'ba', 'adverb'];
+  test.each<[FormsClass, string, string]>([
+    ['adj-i', '高い', '高い/高くない 高かった/高くなかった 高くて/高くなくて 高ければ/高くなければ 高く/'],
+    // An い-adjective that ends in いい by chance is regular.
+    ['adj-i', 'かわいい', 'かわいい/かわいくない かわいかった/かわいくなかった かわいくて/かわいくなくて かわいければ/かわいくなければ かわいく/'],
+    ['adj-ix', 'いい', 'いい/よくない よかった/よくなかった よくて/よくなくて よければ/よくなければ よく/'],
+    ['adj-ix', 'かっこいい', 'かっこいい/かっこよくない かっこよかった/かっこよくなかった かっこよくて/かっこよくなくて かっこよければ/かっこよくなければ かっこよく/'],
+    ['adj-ix', '心地よい', '心地よい/心地よくない 心地よかった/心地よくなかった 心地よくて/心地よくなくて 心地よければ/心地よくなければ 心地よく/'],
+  ])('%s %s', (cls, form, expected) => {
+    expect(cells(cls, form)).toBe(expected);
+    expect(rows(cls, form)).toEqual(ADJ);
+    expect(readings(cls, form)).toBe('/ / / / /');
+  });
+  test('良い read いい: the writing is regular and the reading changes', () => {
+    expect(cells('adj-ix', '良い', 'いい')).toBe('良い/良くない 良かった/良くなかった 良くて/良くなくて 良ければ/良くなければ 良く/');
+    expect(readings('adj-ix', '良い', 'いい')).toBe('いい/よくない よかった/よくなかった よくて/よくなくて よければ/よくなければ よく/');
+    expect(readings('adj-ix', 'かっこ良い', 'かっこいい')).toBe('かっこいい/かっこよくない かっこよかった/かっこよくなかった かっこよくて/かっこよくなくて かっこよければ/かっこよくなければ かっこよく/');
+  });
+  test('良い read よい: the plain table, with no readings', () => {
+    expect(cells('adj-ix', '良い', 'よい')).toBe('良い/良くない 良かった/良くなかった 良くて/良くなくて 良ければ/良くなければ 良く/');
+    expect(readings('adj-ix', '良い', 'よい')).toBe('/ / / / /');
+  });
+  test('良い with no reading gets no table', () => expect(conjugate('adj-ix', '良い', null)).toBeNull());
+  test('な-adjectives', () => {
+    expect(rows('adj-na', '静か')).toEqual(['plain', 'past', 'te', 'nara', 'adverb']);
+    expect(cells('adj-na', '静か')).toBe('静かだ/静かじゃない 静かだった/静かじゃなかった 静かで/静かじゃなくて 静かなら/静かじゃなければ 静かに/');
+  });
+});
+
+describe('no table', () => {
+  test.each<Args>([
+    // The form does not end the way its class does (§6.1 rule 3).
+    ['v5k', '書き'], ['v1', '食べ'], ['adj-i', '静か'], ['vs-i', '為る'], ['vk', '來る', 'くる'], ['v5u', '買'],
+    // Words the rules do not fit (§6.1 rule 4).
+    ['v5r', 'ござる'], ['v5r', '御座る', 'ござる'],
+    ['v5r-i', '有る', 'ある'], ['v5r-i', '在る', 'ある'], ['v5r-i', 'つつある'],
+    ['v5k-s', 'ゆく'], ['v5k-s', 'もってゆく'],
+    ['adj-i', '食いつきがいい'], ['adj-i', '仲のいい'], ['adj-i', 'どうでもいい'], ['adj-i', 'それはいい'],
+  ])('%s %s', (cls, form, reading) => expect(conjugate(cls, form, reading ?? null)).toBeNull());
+});

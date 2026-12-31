@@ -43,6 +43,11 @@ export interface RefEntry {
 export interface RefCandidate { seq: number; headword: string; reading: string | null; common: boolean; pos: string[]; senses: string[][]; senseCount: number }
 /** A word of the owner's notes, as the word list sends it. */
 export interface RefWord { normTerm: string; term: string; reading: string | null; gloss: string | null; kind: string; occurrenceCount: number; lessonCount: number; sources: { sourceType: string; sourceRef: string }[]; score: number }
+/** A row of a word's table of forms (design 2026-12-31 §6.2). The page labels them. */
+export type FormRowKey = 'plain' | 'polite' | 'past' | 'te' | 'potential' | 'passive' | 'causative' | 'causative-passive' | 'volitional' | 'ba' | 'nara' | 'imperative' | 'adverb';
+/** `reading` is set only where a kanji is read differently from one form to the next (§6.4). */
+export interface RefFormCell { text: string; reading: string | null }
+export interface RefFormRow { row: FormRowKey; affirmative: RefFormCell; negative: RefFormCell | null }
 export interface RefKanji { literal: string; meanings: string[]; kun: string[]; on: string[]; strokes: number | null; grade: number | null; parts: string[]; words: RefWord[] }
 export type Outcome = 'none' | 'auto' | 'ambiguous' | 'chosen' | 'dismissed';
 export interface WordReference { match: Outcome; dictionary: RefEntry | null; candidates: RefCandidate[]; kanji: RefKanji[] }
