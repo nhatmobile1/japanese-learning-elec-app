@@ -159,7 +159,9 @@ function wordNotes(db: DatabaseSync, normTerm: string) {
 function isOwnRequest(req: HonoRequest, bindHost: string): boolean {
   const host = (req.header('host') ?? new URL(req.url).host).toLowerCase();
   const machine = host.replace(/:\d+$/, '');
-  if (!['localhost', '127.0.0.1', '[::1]', bindHost.toLowerCase()].includes(machine)) return false;
+  // A Host header writes an IPv6 address in brackets; the configured address may lack them.
+  const bound = bindHost.includes(':') && !bindHost.startsWith('[') ? `[${bindHost}]` : bindHost;
+  if (!['localhost', '127.0.0.1', '[::1]', bound.toLowerCase()].includes(machine)) return false;
   const origin = req.header('origin');
   if (origin === undefined) return true;
   try {

@@ -201,6 +201,13 @@ describe('the dictionary API, each from a fresh start', () => {
     expect((await put('かみ', { entry: 1000030 }, from('192.168.1.20:3456'))).status).toBe(403);
   });
 
+  test('a configured IPv6 address is allowed in the brackets a Host header gives it', async () => {
+    app = createApp(db, { reference, choices, host: 'fd00::5' });
+    const from = (host: string) => ({ Host: host, Origin: `http://${host}` });
+    expect((await put('かみ', { entry: 1000030 }, from('[fd00::5]:3456'))).status).toBe(200);
+    expect((await put('かみ', { entry: 1000030 }, from('[fd00::6]:3456'))).status).toBe(403);
+  });
+
   test('the review list follows a word that stops being ambiguous and starts again', async () => {
     expect((await review()).total).toBe(2);
     rewriteLesson('辛い - tough', '辛い - spicy');
