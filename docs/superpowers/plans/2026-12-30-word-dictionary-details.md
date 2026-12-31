@@ -28,6 +28,40 @@
 - Commit messages end with `Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>`.
 - Checks that must pass after every task: `npm test` and `npm run typecheck`.
 
+## Amendments made during execution
+
+The plan was executed on 2026-12-30 and 2026-12-31. Where the built code differs from a task's text
+below, this list is the record; the spec was corrected in the same pass and is the authority.
+
+- **Task 4, storage layout.** The schema block in Task 4 gave a file of 172 MB. As built: an entry
+  and a kanji record are each one compact JSON text (`src/dict/pack.ts`: empty lists, `false` and
+  missing values left out, a gloss with no type a bare string, a kanji's small records as short
+  lists); `form(text, kind, seq)` is keyed by those three columns with no row id; folded text lives
+  in `form_fold(fold, kind, seq)`, which holds a row only where folding changes the text; `kanji`
+  is an ordinary table. Result: 83.1 MB. `name`, `name_form` and `name_form_fold` have the same shapes.
+- **Task 3.** With `--all-sentences` every word link is kept (the first version removed repeats per
+  sentence, which dropped 36,964 links). The Tanaka Corpus record count and its 100,000 minimum
+  count the pairs read (151,816), not the pairs stored.
+- **Task 4.** JMnedict's date comes from `dates.json`, and is null when the file is absent.
+- **Task 5.** `src/app.ts` is also edited (`AppOptions.reference`), though the task's file list omits it.
+- **Task 6.** The meaning-word ending rule tries `ing`, `ed`, `es`, `s` in that order and removes the
+  first that ends the word and leaves at least three letters.
+- **Task 7.** `spelling.reading` is null for a shortened word matched through a reading. The example
+  must agree with the senses and forms sent (spec 7.4, last paragraph).
+- **Task 9.** `ReviewIndex` takes the SQL order clause as a fourth constructor argument, so
+  `src/dict/review.ts` does not import from `src/app.ts`. An `Origin` that cannot be parsed is
+  refused with 403. A configured IPv6 `host` is compared in its bracketed form.
+- **Task 10.** `gradeLabel` follows its test (1 to 6, 8, 9 and 10; anything else gives null).
+  `formLabel` picks by the table's order: rare, then old, then irregular. In `kunParts` a trailing
+  `-` becomes `〜` at the end of the okurigana when there is okurigana.
+- **Task 12.** After "Change" the heading's count reads "N possible entries".
+- **Task 13, Step 6.** The fixture date 2026-12-01 is not more than 31 days old before 2027-01-02, so
+  the check expects no "More than a month old" line for it, and sees the line with a scratch copy of
+  the reference file whose JMdict date is rewritten to 2026-10-01.
+- **Task 14, Step 4.** The review list holds 52 words, not about 51 (spec 7.2 has the measured numbers).
+- **Commit trailers.** A commit made by a subagent carries the trailer of the model that wrote it;
+  the Fable line in Global Constraints applies to the controller's own commits.
+
 ## Review Focus
 
 - **A broken reference file:** a zero-byte file, a file of random bytes, or a reference with another format number at `dictPath` leaves the app starting and behaving as it does without a reference; it never throws at start. (Task 5)

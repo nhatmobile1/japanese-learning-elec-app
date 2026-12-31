@@ -71,7 +71,7 @@ Sizes were measured by building throwaway copies from the files downloaded on 20
 |---|---|---|
 | Keep the six downloaded files separate and read them directly | 265 MB unpacked | Nothing to build, but three formats (XML, EUC-JP text, line-based text) and a 63 MB XML file to read on every start. |
 | One file with everything | about 215 MB | Complete, but over half is names the word page never shows. |
-| **One file with what the word page needs (picked)** | 73 MB measured, about 80 MB with the two changes below | Whole word dictionary, all kanji with parts, up to three example sentences per word. A lookup took 0.04 ms. |
+| **One file with what the word page needs (picked)** | 73 MB measured; 83 MB as built with the two changes below | Whole word dictionary, all kanji with parts, up to three example sentences per word. A lookup took 0.04 ms. |
 | One file holding only entries for the owner's words today | 4 MB | Small enough for git, but every new lesson's words would lack details until the file is rebuilt. |
 
 The owner picked the third, with two changes:
@@ -79,6 +79,11 @@ The owner picked the third, with two changes:
 1. Every field of the word dictionary and the kanji file is kept, not only the fields shown today,
    and the stroke count of each kanji part is kept.
 2. The build command has two switches, one for names and one for all sentences, both off.
+
+As built, the file is 83.1 MB and the build takes about 5 seconds once the downloads are in place.
+With both switches on it is about 290 MB. Reaching 83 MB took a compact way of storing each entry
+(section 6.3); the first build, which stored every field of every entry as plain JSON with empty
+fields written out, was 172 MB.
 
 The reference file is separate from the notes index. The index is rebuilt from the vault whenever
 notes change; the reference changes only when the dictionary is refreshed.
@@ -183,12 +188,20 @@ the builder's to set; what must be stored and found is this:
   format number the app checks (section 7.1).
 - **Names**, only with `--names`: one row per entry and a form lookup like the one for words.
 
+How it is stored, as built. An entry and a kanji record are each one JSON text with the same field
+names the reader hands out, written compactly: empty lists, `false` and missing values are left
+out, a meaning with no gloss type is a bare string, and the small repeated records of a kanji
+(codes, dictionary references, readings, meanings) are short lists. Nothing is dropped; the reader
+puts every field back. The form lookup is keyed by text, kind and entry with no separate row id,
+and the katakana-folded text is kept in a second table that holds a row only where folding changes
+the text. These choices are what bring the file from 172 MB to 83 MB.
+
 Format notes for the example file, from EDRDG's "Sentence-Dictionary Linking" page and checked
 against the file: pairs are an `A:` line (Japanese, a tab, English, then `#ID=n_n`, which is
 taken off the English and kept as the pair's two ids) followed by a `B:` line of space-separated
 words. A word is written `headword(…)[sense number]{form in the sentence}~`. Every part after the
 headword is optional and the parts come in that order. The parenthesised part is either a kana
-reading or `#` and a JMdict entry number (`が(#2028930)`); 72,979 of the file's 1,195,339 words
+reading or `#` and a JMdict entry number (`が(#2028930)`); 72,979 of the file's 1,194,919 words
 use the entry-number form. A trailing `~` marks a good, checked example of the word. The page
 also mentions a `|` and digit after some words, to be ignored; today's file has none.
 
@@ -313,12 +326,14 @@ A saved choice is also ignored when the candidate set has fewer than two members
 | `chosen` | The owner's saved entry. | that entry |
 | `dismissed` | The owner saved "none of these". | none |
 
-Measured on the owner's 9,392 vocabulary words on 2026-12-30 with these rules: 5,176 words (55%)
-get an entry, which is 90% of textbook words and 38% of words that appear only in lesson notes.
-4,684 have a single candidate, 218 are chosen among several, 274 come through a shortened form.
-51 words have several candidates the note cannot choose between; they get no entry until the owner
-chooses. Of those 51, 45 are written in kana only; 21 have two candidates, 14 have three to five,
-16 have six or more, and the largest has 27. 4,165 words have no candidate; most are phrases.
+Measured on the owner's 9,392 vocabulary words on 2026-12-30 with the code as built: 5,178 words
+(55%) get an entry, which is 90% of textbook words and 38% of words that appear only in lesson
+notes. 4,688 have a single candidate, 215 are chosen among several, 275 come through a shortened
+form. 52 words have several candidates the note cannot choose between; they get no entry until the
+owner chooses. Of those 52, 45 are written in kana only; 21 have two candidates, 15 have three to
+five, 16 have six or more, and the largest has 27. 4,162 words have no candidate; most are phrases.
+(A first measurement, taken with a throwaway script before the folded-kana fallback and the
+whitespace rule above were added, gave 5,176 and 51.)
 
 ### 7.3 What an entry sends to the page
 
@@ -334,7 +349,8 @@ chooses. Of those 51, 45 are written in kana only; 21 have two candidates, 14 ha
   and readings that do not apply to the word's written form. Each carries its information codes.
   When the word's reading matches none of the entry's readings, every reading appears here.
 - **Dictionary spelling**: for an entry found through a shortened form, the matched form and its
-  reading.
+  reading. When the shortened word was matched through a reading there is no separate reading to
+  give, and the form is sent alone.
 - **Example**: section 7.4.
 
 ### 7.4 Example sentence
@@ -359,6 +375,15 @@ entry has no written form with kanji. A kana word matched through a reading ther
 the second step: a link filed under bare kana could belong to any word read that way. A link that
 names a reading is used only when the entry has that reading, and a link that names an entry
 number only for that entry. One example is sent.
+
+The example must agree with what section 7.3 sends, so that a sentence never illustrates a reading
+or a meaning the page has left out. In the second step a written form is skipped when the word's
+own reading does not apply to it, or when none of the senses sent applies to it. In the third step
+only the word's own reading is used when the entry has it. A link that names a reading is used
+only when that reading is the word's own, when the entry has it. Readings are compared with
+katakana folded to hiragana. This paragraph was added during the build, after a review showed a
+word read one way receiving a sentence for the entry's other reading; it cost 19 of the owner's
+words an example that did not fit them.
 
 ### 7.5 Kanji
 
@@ -442,7 +467,8 @@ written to the file and the answer is the word's new `reference` value, exactly 
 Until now the server has only answered reads. This is its first write, so it is narrow:
 
 - A request that carries an `Origin` header is refused (403) unless that origin's host and port
-  equal the request's own `Host` header. A page from another site, open in a browser on this Mac,
+  equal the request's own `Host` header; an `Origin` that cannot be read as an address is refused
+  the same way. A page from another site, open in a browser on this Mac,
   cannot change a choice. The app's own window passes, because it sends its own address as both.
   The Vite dev page does not pass today: the proxy in `web/vite.config.ts` is written as a plain
   string, which makes Vite rewrite `Host` to the server's address while `Origin` stays the dev
@@ -523,7 +549,7 @@ Textbook 1
   labels and its notes. A sense whose part of speech differs from the sense before it shows its
   part-of-speech labels as a small muted line above its meanings.
 - The first 5 senses are shown, then a "Show all N" button, the same control the Mentioned in
-  section uses. Of the owner's matched words today, 254 have more than five senses; the longest
+  section uses. Of the owner's matched words today, 252 have more than five senses; the longest
   has 28.
 - A row "Also written" and a row "Also read", each present only when it has something to list.
   Each form is followed by its small muted label where it has one. When the word has no reading
@@ -669,8 +695,9 @@ Kanji …
   these" button.
 - `chosen`: the section of 8.2 for the chosen entry, with one more row at its end: label "Your
   choice", and a "Change" button. "Change" replaces the section's body with the candidate rows
-  above. The chosen candidate reads "Current choice" where the others have their button, and a
-  "Cancel" button after "None of these" puts the entry back without saving.
+  above, and the heading's number becomes "N possible entries" while they show. The chosen
+  candidate reads "Current choice" where the others have their button, and a "Cancel" button after
+  "None of these" puts the entry back without saving.
 - `dismissed`: heading "Dictionary" with the credit and no number, one line "You chose none of the
   dictionary's entries for this word.", and a "Change" button that opens the same candidate rows
   with "Cancel".
