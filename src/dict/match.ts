@@ -50,8 +50,8 @@ export function writtenForm(term: string): string {
 }
 
 function withoutEnding(word: string): string {
-  const ending = ['ing', 'ed', 'es', 's'].find((e) => word.endsWith(e));
-  return ending && word.length - ending.length >= 3 ? word.slice(0, -ending.length) : word;
+  const ending = ['ing', 'ed', 'es', 's'].find((e) => word.endsWith(e) && word.length - e.length >= 3);
+  return ending ? word.slice(0, -ending.length) : word;
 }
 
 /** The words of a meaning that are worth comparing. */

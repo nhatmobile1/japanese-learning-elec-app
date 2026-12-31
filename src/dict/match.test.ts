@@ -47,6 +47,9 @@ describe('meaningWords', () => {
   test('keeps an ending when fewer than three letters would remain', () => {
     expect([...meaningWords('red bus king')]).toEqual(['red', 'bus', 'king']);
   });
+  test('skips an ending that would leave fewer than three letters and tries the next', () => {
+    expect([...meaningWords('uses buses gas does bed')]).toEqual(['use', 'bus', 'gas', 'doe', 'bed']);
+  });
   test('nothing without a meaning', () => expect(meaningWords(null).size).toBe(0));
 });
 
