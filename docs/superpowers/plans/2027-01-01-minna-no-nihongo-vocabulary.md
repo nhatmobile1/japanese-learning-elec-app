@@ -659,6 +659,84 @@ git commit -m "fix(minna): corrections from the first run on the real source"
 
 ---
 
+### Task 7: A kana word with a context note carries the note on its term
+
+Added by the controller after Task 6. A scratch copy of the vault with the tool's output showed that the format `かける（［電話を～］かける）` (design 5.6) harms the owner's own words: the app shows, as a word's main line, the first line that has both a reading and a meaning, and a kana word of the notes has no reading. The textbook line, with its kana repeated in the reading slot, became the main line of twelve existing words (する would have shown "put on [tie]"). The correction: a kana word never gets a reading; its context note sits in front of the term, as the vault already writes such words (`［～が］ぬれる`). Words written with kanji are unchanged (`吸う（［たばこを～］すう）`).
+
+**Files:**
+- Modify: `src/minna/place.ts`, `src/minna/notes.ts`
+- Test: `src/minna/place.test.ts`, `src/minna/notes.test.ts`, `src/minna/run.test.ts`
+- Read, do not change: `src/minna/decisions.json`
+
+**Interfaces:**
+- Consumes: everything of Tasks 3 to 6. No signature changes.
+
+**The rules**
+
+1. `placeEntries`, rule 5, a verb with a `［…］` group: when the dictionary form has no reading (a kana verb), the line is the group followed by the form, with no reading: `{ term: '［電話を～］かける', reading: null }`. This holds for a form that is proven, one from a する-noun, and one from a decisions row's `form`. A verb whose form has a reading is as before: `{ term: '吸う', reading: '［たばこを～］すう' }`.
+2. `matchSpelling`, step 4, when the new term is kana only:
+   - the line's context group (the leading `［…］` group of its reading, or of its kana term) goes in front of the new term;
+   - a trailing `［な］` the line carried stays behind the new term, unless the note word's term ends in な;
+   - the reading is none.
+   So `浴びる` / `［シャワーを～］あびる` with the note `あびる` gives `{ term: '［シャワーを～］あびる', reading: null }`. This replaces the earlier rule that put the group and the kana in the reading.
+3. `matchSpelling`, step 4, when the new term has kanji and the line was a kana line with a leading group: unchanged in effect, the old kana term is the reading, so `［かぜを～］ひく` with the note `引く` / ひく gives `{ term: '引く', reading: '［かぜを～］ひく' }`. Pin it with a test.
+
+- [ ] **Step 1: Write the failing tests**
+
+`src/minna/place.test.ts`: the existing table row for `かけます［電話を～］` now expects `'［電話を～］かける - make [a telephone call]'`. Add (same fake dictionary; add `つきます` with no proven form if it is not there):
+
+```ts
+[e([36, 1], 'あいます［事故に～］', 'あいます［じこに～］', 'encounter [an accident]'), '［事故に～］あう - encounter [an accident]'],   // with dictionaryForms('あいます', …) → [{ term: 'あう', reading: null }]
+[e([14, 2], null, 'コピーします［書類を～］', 'copy [documents]'), '［書類を～］コピーする - copy [documents]'],   // a する-noun in kana
+
+test('a kana verb settled by a decisions form carries its note on the term', () =>
+  expect(lines([e([29, 3], null, 'つきます［電気が～］', '[a light] come on')], [{ id: [29, 3], source: 'つきます［電気が～］', form: { term: 'つく', reading: null } }]))
+    .toEqual(['［電気が～］つく - [a light] come on']));
+```
+
+The row for `吸います［たばこを～］` stays `'吸う（［たばこを～］すう） - smoke [a cigarette]'`.
+
+`src/minna/notes.test.ts` (notes given directly, the same `seq` on both sides):
+
+```ts
+// rule 2: the existing case of 浴びる with a note あびる now expects
+{ line: { term: '［シャワーを～］あびる', reading: null, gloss: … }, from: '浴びる' }
+// rule 2, a kana line re-spelled to another kana spelling keeps its note
+matchSpelling({ term: '［電話を～］かける', reading: null, gloss: 'g' }, [{ term: 'カケル', reading: null, occurrences: 1, seq: 50 }], () => 50)
+  → { line: { term: '［電話を～］カケル', reading: null, gloss: 'g' }, from: '［電話を～］かける' }
+// rule 2, both a context note and ［な］
+matchSpelling({ term: '大変', reading: '［～は］たいへん［な］', gloss: 'g' }, [{ term: 'たいへん', reading: null, occurrences: 3, seq: 21 }], () => 21)
+  → { line: { term: '［～は］たいへん［な］', reading: null, gloss: 'g' }, from: '大変' }
+// rule 3
+matchSpelling({ term: '［かぜを～］ひく', reading: null, gloss: 'catch [a cold]' }, [{ term: '引く', reading: 'ひく', occurrences: 4, seq: 51 }], () => 51)
+  → { line: { term: '引く', reading: '［かぜを～］ひく', gloss: 'catch [a cold]' }, from: '［かぜを～］ひく' }
+// unchanged: a kana line with a note whose kana the notes already have
+matchSpelling({ term: '［電話を～］かける', reading: null, gloss: 'g' }, [{ term: 'かける', reading: null, occurrences: 9, seq: 50 }], () => 50).from → null
+```
+
+`src/minna/run.test.ts`: in the `keepSpelling` test the kept line is now `'> -   ［事故に～］あう - encounter [an accident]\n'`; the line taken from the notes stays `'> -   会う（［事故に～］あう） - encounter [an accident]\n'`. Add one case that a lesson file holding `［電話を～］かける - make [a telephone call]` passes the read-back (`report.readBackProblems` is `[]`).
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `npm test -- src/minna`
+Expected: the changed and new cases FAIL with the old format (`かける（［電話を～］かける）`, a reading of `［シャワーを～］あびる`).
+
+- [ ] **Step 3: Implement** the rules, and update the comments that describe the line formats.
+
+- [ ] **Step 4: Run all checks**
+
+Run: `npm test && npm run typecheck && npm run build`
+Expected: all pass.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/minna/place.ts src/minna/notes.ts src/minna/place.test.ts src/minna/notes.test.ts src/minna/run.test.ts
+git commit -m "fix(minna): a kana word carries its context note on the term, not in a reading"
+```
+
+---
+
 ## Checks run by the controller (not tasks for a subagent)
 
 These use the real source file, a scratch copy of the owner's index and a scratch copy of the vault, so they stay with the session that owns this plan.
