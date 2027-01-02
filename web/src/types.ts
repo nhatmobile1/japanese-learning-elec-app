@@ -74,6 +74,40 @@ export interface WordResponse {
   mentions: Entry[];
   grammarRefs?: { slug: string; title: string; jlptLevel: string | null }[];
   reference?: WordReference | null;
+  /** The songs the word is in. */
+  songs?: { file: string; slug: string; title: string }[];
+}
+
+export interface SongSummary {
+  slug: string;
+  file: string;
+  title: string;
+  /** The title as typed, readings in （…） included. */
+  titleRuby: string;
+  titleReading: string | null;
+  /** May carry readings in the same notation. */
+  artist: string | null;
+  lineCount: number;
+  wordCount: number;
+}
+
+export interface SongLine {
+  ja: string;
+  en: string | null;
+}
+
+export interface SongWordLine {
+  id: number;
+  raw: string;
+  gloss: string | null;
+  kind: string;
+  word: SearchResultWord | null;
+}
+
+export interface SongResponse {
+  song: SongSummary;
+  stanzas: SongLine[][];
+  words: SongWordLine[];
 }
 
 export interface BrowsePage<T> {

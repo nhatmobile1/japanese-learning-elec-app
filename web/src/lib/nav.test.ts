@@ -81,3 +81,8 @@ test('the review section has no sort, opens nothing by itself and is left with B
   expect(current(s)).toMatchObject({ section: 'review', sort: 'recent', open: null });
   expect(current(navReducer(s, { type: 'back' })).section).toBe('all');
 });
+test('songs: no sorts, and entering the section opens nothing by itself', () => {
+  expect(allowedSorts('songs')).toEqual([]);
+  const s = navReducer(initialNav, { type: 'section', section: 'songs' });
+  expect(current(s)).toMatchObject({ section: 'songs', open: null });
+});

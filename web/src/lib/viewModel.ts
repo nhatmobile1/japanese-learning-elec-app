@@ -1,5 +1,12 @@
 /** Pure view models: server responses → list rows, groups and occurrence labels. */
-import type { ChartAnchor, Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
+import type {
+  ChartAnchor,
+  Entry,
+  GrammarPointSummary,
+  SearchResultWord,
+  SongSummary,
+  WordResponse,
+} from '../types';
 import { cleanGloss, formatDate, formatMonth, isIsoDate, isTextbookSource, sourceLabel, splitLine, textbookTags } from './content';
 import { baseText, headword, type RubySegment } from './furigana';
 import { jishoUrl, obsidianUrl } from './request';
@@ -15,10 +22,12 @@ export interface WordRef {
 }
 export type OpenItem =
   | { type: 'word'; word: WordRef }
-  | { type: 'grammar-point'; slug: string; anchor?: ChartAnchor };
+  | { type: 'grammar-point'; slug: string; anchor?: ChartAnchor }
+  | { type: 'song'; slug: string };
 
 export function openKey(o: OpenItem): string {
   if (o.type === 'word') return 'w:' + (o.word.normTerm ?? o.word.term);
+  if (o.type === 'song') return 's:' + o.slug;
   if (!o.anchor) return 'g:' + o.slug;
   const { table, row, col } = o.anchor;
   return `g:${o.slug}#${table}.${row ?? 'h'}.${col ?? 'x'}`;
@@ -145,6 +154,23 @@ export function grammarRow(p: GrammarPointSummary): ListRow {
     lesson: p.source === 'lessons',
     noteTag: p.source === 'notes' ? NOTE_PAGE_TAG : null,
     long: p.title.length > LONG_TERM,
+  };
+}
+
+export function songRow(s: SongSummary): ListRow {
+  const open: OpenItem = { type: 'song', slug: s.slug };
+  return {
+    key: openKey(open),
+    open,
+    term: s.title,
+    reading: s.titleReading !== s.title ? s.titleReading : null,
+    gloss: s.artist === null ? '' : baseText(s.artist),
+    tag: null,
+    meta: s.wordCount === 0 ? null : s.wordCount === 1 ? '1 word' : `${s.wordCount} words`,
+    level: null,
+    lesson: false,
+    noteTag: null,
+    long: s.title.length > LONG_TERM,
   };
 }
 

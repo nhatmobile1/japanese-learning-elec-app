@@ -1,8 +1,8 @@
 import { describe, expect, test } from 'vitest';
-import type { Entry, GrammarPointSummary, SearchResultWord, WordResponse } from '../types';
+import type { Entry, GrammarPointSummary, SearchResultWord, SongSummary, WordResponse } from '../types';
 import {
   defaultOpen, distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch, itemLinks,
-  markRuby, notePlaces, occurrenceRef, openKey, sentenceRow, sourceFile, wordRow,
+  markRuby, notePlaces, occurrenceRef, openKey, sentenceRow, songRow, sourceFile, wordRow,
 } from './viewModel';
 import { parseFurigana } from './furigana';
 
@@ -245,4 +245,21 @@ test('notePlaces: lessons newest first, then other notes, then textbook chapters
     { label: 'Counters', file: 'grammar/counters.md' }, { label: 'Genki 13', file: 'Vocabulary/Genki/Genki-L13.md' },
   ]);
   expect(notePlaces([])).toEqual([]);
+});
+
+const song = (p: Partial<SongSummary> = {}): SongSummary => ({
+  slug: 'song-a', file: 'songs/a.md', title: '雨の日', titleRuby: '雨（あめ）の日（ひ）', titleReading: 'あめのひ',
+  artist: 'うたう人（ひと）', lineCount: 3, wordCount: 4, ...p,
+});
+test('songRow: title with its reading, the artist without readings, the number of words', () => {
+  expect(songRow(song())).toMatchObject({
+    key: 's:song-a', open: { type: 'song', slug: 'song-a' }, term: '雨の日', reading: 'あめのひ', gloss: 'うたう人',
+    meta: '4 words', tag: null, level: null, lesson: false, noteTag: null, long: false,
+  });
+  expect(songRow(song({ title: 'あめ', titleReading: 'あめ', artist: null, wordCount: 1 }))).toMatchObject({ reading: null, gloss: '', meta: '1 word' });
+  expect(songRow(song({ wordCount: 0 })).meta).toBeNull();
+});
+test('an open song has its own key and neither external link', () => {
+  expect(openKey({ type: 'song', slug: 'song-a' })).toBe('s:song-a');
+  expect(itemLinks({ type: 'song', slug: 'song-a' }, null, '/vault')).toEqual({ jisho: null, note: null });
 });

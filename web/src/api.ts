@@ -4,6 +4,8 @@ import type {
   GrammarDetailResponse,
   GrammarPointSummary,
   SearchResultWord,
+  SongResponse,
+  SongSummary,
   Status,
   WordReference,
   WordResponse,
@@ -92,4 +94,16 @@ export async function grammarPointApi(slug: string, signal?: AbortSignal): Promi
   const res = await fetch(`/api/grammar-points/${encodeURIComponent(slug)}`, { signal });
   if (!res.ok) throw new Error(`grammar point failed: ${res.status}`);
   return (await res.json()) as GrammarDetailResponse;
+}
+
+export async function songsApi(signal?: AbortSignal): Promise<SongSummary[]> {
+  const res = await fetch('/api/songs', { signal });
+  if (!res.ok) throw new Error(`songs failed: ${res.status}`);
+  return ((await res.json()) as { results: SongSummary[] }).results;
+}
+
+export async function songApi(slug: string, signal?: AbortSignal): Promise<SongResponse> {
+  const res = await fetch(`/api/songs/${encodeURIComponent(slug)}`, { signal });
+  if (!res.ok) throw new Error(`song failed: ${res.status}`);
+  return (await res.json()) as SongResponse;
 }

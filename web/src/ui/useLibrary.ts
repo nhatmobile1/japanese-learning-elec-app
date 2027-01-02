@@ -7,6 +7,8 @@ import {
   reviewApi,
   saveChoiceApi,
   searchApi,
+  songApi,
+  songsApi,
   statusApi,
   wordApi,
 } from '../api';
@@ -14,6 +16,7 @@ import { createLatest, STALE } from '../lib/latest';
 import { appendPage } from '../lib/pages';
 import { canBack, canForward, current, initialNav, navReducer, type Location, type NavAction } from '../lib/nav';
 import { filterPoints, listRequest, type ListRequest } from '../lib/request';
+import { filterSongs, songsCount } from '../lib/songs';
 import {
   defaultOpen,
   grammarRow,
@@ -21,6 +24,7 @@ import {
   groupByMonth,
   groupSearch,
   openKey,
+  songRow,
   wordRow,
   type ListGroup,
   type ListRow,
@@ -31,6 +35,8 @@ import type {
   GrammarDetailResponse,
   GrammarPointSummary,
   SearchResultWord,
+  SongResponse,
+  SongSummary,
   Status,
   WordResponse,
 } from '../types';
@@ -43,6 +49,8 @@ export interface Library {
   status: Status | null;
   /** Total number of grammar points (Grammar guide), null until loaded. */
   guideCount: number | null;
+  /** Total number of songs, null until loaded. */
+  songCount: number | null;
   /** Number of words waiting for a dictionary choice, null until loaded. */
   reviewCount: number | null;
   /** Saves which dictionary entry a word is (null: none of them); rejects when it could not be saved. */
@@ -61,6 +69,7 @@ export interface Library {
     open: OpenItem | null;
     word: WordResponse | null;
     point: GrammarDetailResponse | null;
+    song: SongResponse | null;
     loading: boolean;
     error: string | null;
   };
@@ -98,10 +107,17 @@ function oneGroup(rows: ListRow[]): ListGroup[] {
   return rows.length ? [{ title: null, rows }] : [];
 }
 
-function buildGroups(req: ListRequest, data: ListData | null, points: GrammarPointSummary[] | null): ListGroup[] {
+function buildGroups(
+  req: ListRequest,
+  data: ListData | null,
+  points: GrammarPointSummary[] | null,
+  songs: SongSummary[] | null,
+): ListGroup[] {
   switch (req.type) {
     case 'guide':
       return points ? oneGroup(filterPoints(points, req).map(grammarRow)) : [];
+    case 'songs':
+      return songs ? oneGroup(filterSongs(songs, req.q).map(songRow)) : [];
     case 'search':
       if (!data) return [];
       return req.kind === 'all' && req.textbook === null ? groupSearch(data.words) : oneGroup(data.words.map(wordRow));
@@ -125,10 +141,18 @@ function flatten(groups: ListGroup[]): ListRow[] {
   return groups.flatMap((g) => g.rows);
 }
 
-function buildCount(req: ListRequest, data: ListData | null, points: GrammarPointSummary[] | null, shown: number): string {
+function buildCount(
+  req: ListRequest,
+  data: ListData | null,
+  points: GrammarPointSummary[] | null,
+  songs: SongSummary[] | null,
+  shown: number,
+): string {
   switch (req.type) {
     case 'guide':
       return points ? `${num(shown)} of ${num(points.length)}` : '';
+    case 'songs':
+      return songs ? songsCount(songs.length, shown, req.q !== '') : '';
     case 'search':
       return data ? `${num(data.words.length)} found` : '';
     case 'words':
@@ -155,9 +179,10 @@ async function fetchPage(req: ListRequest, page: number, signal: AbortSignal): P
 }
 
 /** Detail fetch target derived from the open item; null when there is nothing to fetch. */
-function detailTarget(open: OpenItem | null): { word: string } | { slug: string } | null {
+function detailTarget(open: OpenItem | null): { word: string } | { slug: string } | { song: string } | null {
   if (!open) return null;
   if (open.type === 'grammar-point') return { slug: open.slug };
+  if (open.type === 'song') return { song: open.slug };
   return open.word.normTerm === null ? null : { word: open.word.normTerm };
 }
 
@@ -165,6 +190,7 @@ interface DetailData {
   key: string;
   word: WordResponse | null;
   point: GrammarDetailResponse | null;
+  song: SongResponse | null;
   error: string | null;
 }
 
@@ -234,6 +260,26 @@ export function useLibrary(): Library {
     if (inReview) loadReviewCount();
   }, [inReview, loadReviewCount]);
 
+  // ---- Songs: loaded like the grammar points, on mount and each time the section is entered. ----
+  const inSongs = loc.section === 'songs';
+  const [songs, setSongs] = useState<SongSummary[] | null>(null);
+  const [songsError, setSongsError] = useState<string | null>(null);
+  const [latestSongs] = useState(createLatest);
+  const loadSongs = useCallback(() => {
+    latestSongs(songsApi()).then(
+      (s) => {
+        if (s === STALE) return;
+        setSongs(s);
+        setSongsError(null);
+      },
+      () => setSongsError(LOAD_ERROR),
+    );
+  }, [latestSongs]);
+  useEffect(loadSongs, [loadSongs]);
+  useEffect(() => {
+    if (inSongs) loadSongs();
+  }, [inSongs, loadSongs]);
+
   const categories = useMemo(
     () => (points ? [...new Set(points.flatMap((p) => p.categories))].sort((a, b) => a.localeCompare(b)) : []),
     [points],
@@ -259,7 +305,7 @@ export function useLibrary(): Library {
 
   // Server-backed requests: search (debounced), words, review and sentences (first page).
   useEffect(() => {
-    if (req.type === 'guide') return;
+    if (req.type === 'guide' || req.type === 'songs') return;
     const ctrl = new AbortController();
     const run = async (): Promise<void> => {
       try {
@@ -277,7 +323,7 @@ export function useLibrary(): Library {
         setData(next);
         // Only the request still current when its first page arrives may auto-open; the
         // reducer ignores it when an item is already open (e.g. after Back).
-        dispatch({ type: 'auto', open: defaultOpen(buildGroups(req, next, null)) });
+        dispatch({ type: 'auto', open: defaultOpen(buildGroups(req, next, null, null)) });
       } catch (err) {
         if (ctrl.signal.aborted || isAbort(err)) return;
         cancelMore();
@@ -296,25 +342,45 @@ export function useLibrary(): Library {
   // Grammar guide: filtered locally; a new filter result auto-opens its default row.
   useEffect(() => {
     if (req.type !== 'guide' || !points) return;
-    dispatch({ type: 'auto', open: defaultOpen(buildGroups(req, null, points)) });
+    dispatch({ type: 'auto', open: defaultOpen(buildGroups(req, null, points, null)) });
   }, [req, points]);
 
-  const current_ = req.type === 'guide' ? null : data && data.key === reqKey ? data : null;
+  // Songs: filtered locally in the same way.
+  useEffect(() => {
+    if (req.type !== 'songs' || !songs) return;
+    dispatch({ type: 'auto', open: defaultOpen(buildGroups(req, null, null, songs)) });
+  }, [req, songs]);
+
+  /** The guide and the songs are filtered here from a loaded list; they have no server data of their own. */
+  const local = req.type === 'guide' || req.type === 'songs';
+  const current_ = local ? null : data && data.key === reqKey ? data : null;
   // While the user types, keep showing the previous search's results until the new ones arrive
   // rather than flashing an empty list. Any other change (section, sort) never shows old rows.
-  const shownData =
-    req.type === 'guide' ? null : (current_ ?? (data && sameSearchScope(data.key, req) ? data : null));
-  const groups = useMemo(() => buildGroups(req, shownData, points), [req, shownData, points]);
+  const shownData = local ? null : (current_ ?? (data && sameSearchScope(data.key, req) ? data : null));
+  const groups = useMemo(() => buildGroups(req, shownData, points, songs), [req, shownData, points, songs]);
   const rows = useMemo(() => flatten(groups), [groups]);
-  const count = buildCount(req, shownData, points, rows.length);
+  const count = buildCount(req, shownData, points, songs, rows.length);
 
   const paged = req.type === 'words' || req.type === 'review' || req.type === 'sentences';
   const loaded = current_ ? (req.type === 'sentences' ? current_.sentences.length : current_.words.length) : 0;
   const hasMore = paged && current_ !== null && current_.error === null && loaded < current_.total;
 
-  const listError = req.type === 'guide' ? (points ? null : pointsError) : (current_?.error ?? null);
+  const listError =
+    req.type === 'guide'
+      ? points
+        ? null
+        : pointsError
+      : req.type === 'songs'
+        ? songs
+          ? null
+          : songsError
+        : (current_?.error ?? null);
   const listLoading =
-    req.type === 'guide' ? points === null && pointsError === null : current_ === null || loadingMore;
+    req.type === 'guide'
+      ? points === null && pointsError === null
+      : req.type === 'songs'
+        ? songs === null && songsError === null
+        : current_ === null || loadingMore;
 
   const loadMore = useCallback(() => {
     if (!hasMore || loadingMore || !current_ || moreCtrl.current) return;
@@ -355,19 +421,22 @@ export function useLibrary(): Library {
   const target = detailTarget(open);
   const targetWord = target && 'word' in target ? target.word : null;
   const targetSlug = target && 'slug' in target ? target.slug : null;
+  const targetSong = target && 'song' in target ? target.song : null;
   // A grammar point is keyed by its slug alone: another chart hit on the same page only moves the anchor.
   const detailKey = targetSlug !== null ? 'g:' + targetSlug : open ? openKey(open) : null;
   const [latest] = useState(createLatest);
   const [detailData, setDetailData] = useState<DetailData | null>(null);
 
   useEffect(() => {
-    if (detailKey === null || (targetWord === null && targetSlug === null)) return;
+    if (detailKey === null || (targetWord === null && targetSlug === null && targetSong === null)) return;
     const ctrl = new AbortController();
     const key = detailKey;
     const load: Promise<Omit<DetailData, 'key' | 'error'>> =
       targetWord !== null
-        ? wordApi(targetWord, ctrl.signal).then((word) => ({ word, point: null }))
-        : grammarPointApi(targetSlug as string, ctrl.signal).then((point) => ({ word: null, point }));
+        ? wordApi(targetWord, ctrl.signal).then((word) => ({ word, point: null, song: null }))
+        : targetSong !== null
+          ? songApi(targetSong, ctrl.signal).then((song) => ({ word: null, point: null, song }))
+          : grammarPointApi(targetSlug as string, ctrl.signal).then((point) => ({ word: null, point, song: null }));
     latest(load).then(
       (res) => {
         if (res === STALE || ctrl.signal.aborted) return;
@@ -375,11 +444,11 @@ export function useLibrary(): Library {
       },
       (err: unknown) => {
         if (ctrl.signal.aborted || isAbort(err)) return;
-        setDetailData({ key, word: null, point: null, error: LOAD_ERROR });
+        setDetailData({ key, word: null, point: null, song: null, error: LOAD_ERROR });
       },
     );
     return () => ctrl.abort();
-  }, [detailKey, targetWord, targetSlug, latest]);
+  }, [detailKey, targetWord, targetSlug, targetSong, latest]);
 
   const saveChoice = useCallback(
     async (normTerm: string, entry: number | null): Promise<void> => {
@@ -394,7 +463,7 @@ export function useLibrary(): Library {
     [loadReviewCount],
   );
 
-  // Data for any other key is never shown, so a key change clears word/point immediately.
+  // Data for any other key is never shown, so a key change clears word/point/song immediately.
   const detailCurrent = detailData && detailData.key === detailKey ? detailData : null;
   const fetchable = target !== null;
 
@@ -405,6 +474,7 @@ export function useLibrary(): Library {
     canForward: canForward(nav),
     status,
     guideCount: points ? points.length : null,
+    songCount: songs ? songs.length : null,
     reviewCount,
     saveChoice,
     list: {
@@ -421,6 +491,7 @@ export function useLibrary(): Library {
       open,
       word: detailCurrent?.word ?? null,
       point: detailCurrent?.point ?? null,
+      song: detailCurrent?.song ?? null,
       loading: fetchable && detailCurrent === null,
       error: detailCurrent?.error ?? null,
     },

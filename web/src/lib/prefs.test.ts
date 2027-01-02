@@ -15,3 +15,8 @@ test('sidebar round-trips', () => expect(readPrefs(store({ sidebar: serializePre
 test('a throwing getter is an empty store', () =>
   expect(readPrefs(() => { throw new Error('denied'); })).toEqual(DEFAULT_PREFS));
 test('resolveTheme', () => { expect(resolveTheme('auto', true)).toBe('dark'); expect(resolveTheme('auto', false)).toBe('light'); expect(resolveTheme('light', true)).toBe('light'); });
+test('the English of a song is shown by default, and the choice round-trips', () => {
+  expect(DEFAULT_PREFS.songEnglish).toBe(true);
+  expect(readPrefs(store({ 'songs.english': serializePref('songEnglish', false) })).songEnglish).toBe(false);
+  expect(readPrefs(store({ 'songs.english': 'maybe' })).songEnglish).toBe(true);
+});

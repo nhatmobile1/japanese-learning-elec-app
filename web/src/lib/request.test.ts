@@ -30,3 +30,7 @@ test('external URLs are encoded (Review Focus 2)', () => {
   expect(obsidianUrl('/Users/x/My Vault/', 'Lessons/2026/2026-12.md'))
     .toBe('obsidian://open?path=' + encodeURIComponent('/Users/x/My Vault/Lessons/2026/2026-12.md'));
 });
+test('the songs section is one local list, narrowed by the query', () => {
+  expect(listRequest(loc({ section: 'songs' }))).toEqual({ type: 'songs', q: '' });
+  expect(listRequest(loc({ section: 'songs', query: ' 雨 ' }))).toEqual({ type: 'songs', q: '雨' });
+});
