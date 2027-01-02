@@ -202,6 +202,7 @@ corrections of 5.7.
 | Verb | 食べます / たべます | `食べる（たべる） - eat` |
 | Verb with a note | 吸います［たばこを～］ | `吸う（［たばこを～］すう） - smoke [a cigarette]` |
 | Kana verb with a note | かけます［電話を～］ | `［電話を～］かける - make [a telephone call]` |
+| Adjective with a note | 多い［人が～］ / おおい［ひとが～］ | `多い（［人が～］おおい） - many [people], much` |
 | な-adjective, kanji | 親切［な］ / しんせつ［な］ | `親切（しんせつ［な］） - helpful, kind, …` |
 | な-adjective, kana | ハンサム［な］ | `ハンサム［な］ - handsome` |
 | Counter or pattern | －歳 / －さい | `～歳（～さい） - － years old` |
@@ -215,7 +216,14 @@ already writes such words (`［～が］ぬれる`). This design was approved wi
 `かける（［電話を～］かける）`. On a scratch copy of the vault that line took over twelve of the
 owner's own words: the app shows, as a word's main line, the first line that has both a reading
 and a meaning, a kana word of the notes has no reading, and so する showed "put on [tie]".
-Changed while building (section 11). Words written with kanji are as approved.
+Changed while building (section 11). Words written with kanji are as approved. The read-back
+below also stops the run on any kana word that carries a reading.
+
+**Where a note sits.** In a note, ～ stands for the word. A note that ends in ～ comes before
+the word (`［人が～］`, `［電話を～］`), whatever kind of word it is; a note that begins with ～
+follows it (`もし［～たら］`); an optional ending follows it too (`［な］`, `［さん］`). The rule
+for verbs does the first by itself; three lines of lesson 12 that are not verbs are set in the
+decisions table.
 
 **A reading is written in hiragana when the word mixes katakana and kanji, and spelled out when
 the word has digits** (`ノーベル賞（のーべるしょう）`, `１１０番（ひゃくとおばん）`): ten lines,
@@ -342,7 +350,11 @@ lesson 6 is `3-06`, lesson 31 is `3-31`.
   label and the name needs 114 px, so the sidebar shows "Minna no Ni…". Left as found for the
   owner to decide (section 11).
 - **A word in two textbooks** shows both tags, and its page lists each lesson line under the
-  textbook sources, as a Genki and Quartet word does today.
+  textbook sources, as a Genki and Quartet word does today. The lines of one textbook are in
+  lesson order, first lesson first. (Until this work they came in the text order of the source
+  name, which nobody saw while a word was in one lesson: 135 Minna no Nihongo words are in
+  several, and showed as lessons 9, 42, 41, 33. A Genki word in two lessons now reads 4, 8 where
+  it read 8, 4.)
 - **Two lines of one lesson for one word.** The textbook lists some verbs twice in a lesson with
   different notes (います［子どもが～］ and います［日本に～］ in lesson 11). Today the page shows
   one line for each lesson label and hides any other (`distinctTextbook`), which is what keeps a
@@ -385,7 +397,9 @@ place this work shows a Japanese phrase that way.
    every Minna no Nihongo word under Quartet I.
 3. The tool is run; its output is checked on a scratch copy of the vault (section 9).
 4. On the owner's word, the 51 files are copied into the vault and the formatting guide gets
-   its line. The running app picks them up within seconds.
+   its line. The running app picks them up within seconds; it is then restarted once, because
+   a running app adds a new file's lines after all others and only a start reads the files in
+   their usual order (which decides the side effects of 7.5).
 5. The vault is committed and pushed only when the owner asks.
 
 ## 9. Checks
@@ -429,6 +443,13 @@ a scratch copy of the vault. The sections above are already amended.
    for a word that is both in grammar notes and in vocabulary lists.
 5. **The sidebar cuts the name** to "Minna no Ni…" (7.4). Not changed: widening the sidebar
    alters every screen and moves the window widths at which the word page gains columns.
+6. **A word's textbook lines are in lesson order** (7.4), from the final review.
+7. **A note that ends in ～ comes before the word for every kind of word** (5.6): three lines of
+   lesson 12, from the final review.
+8. **The read-back stops on a kana word that carries a reading** (5.6), so that rule 1 cannot be
+   broken by a later version of the source without notice.
+9. **The app is restarted once after the files are copied** (8), and the README says to rebuild
+   the app before copying.
 
 Final numbers from the real source (MinnaNoDS 1.1.2): 2,193 entries = 111 not imported + 125
 left out + 1,957 vocabulary entries, in 1,978 lines and 50 lesson files. On the scratch vault:
