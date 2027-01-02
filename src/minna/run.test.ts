@@ -64,6 +64,16 @@ test('a lesson gets a file only for a second-edition entry, even one with no voc
   expect(report.readBackProblems).toEqual([]);
 });
 
+test('a kana line with a context note on its term is read back as written', () => {
+  const { files, report } = run({
+    ...options,
+    entries: [e([7, 9], null, 'かけます［電話を～］', 'make [a telephone call]')],
+    decisions: [{ id: [7, 9], source: 'かけます［電話を～］', form: { term: 'かける', reading: null } }],
+  });
+  expect(files.get('minna/minna-l07.md')).toContain('> -   ［電話を～］かける - make [a telephone call]\n');
+  expect(report.readBackProblems).toEqual([]);
+});
+
 test('one entry with two lines, an undecided line, and one spelling with two readings', () => {
   const { report } = run({
     ...options,
@@ -101,7 +111,7 @@ test('a row with keepSpelling keeps the spelling of the book', () => {
   const meet = e([36, 1], 'あいます［事故に～］', 'あいます［じこに～］', 'encounter [an accident]');
   const opts = { entries: [meet], dict, sourceVersion: '1.1.2', notes: [{ term: '会う', reading: 'あう', occurrences: 5, seq: 40 }], matchOf: () => ({ seq: 40, ambiguous: false }) };
   const kept = run({ ...opts, decisions: [{ id: [36, 1], source: 'あいます［事故に～］', keepSpelling: true }] });
-  expect(kept.files.get('minna/minna-l36.md')).toContain('> -   あう（［事故に～］あう） - encounter [an accident]\n');
+  expect(kept.files.get('minna/minna-l36.md')).toContain('> -   ［事故に～］あう - encounter [an accident]\n');
   expect(kept.report.changedSpellings).toEqual([]);
   const taken = run({ ...opts, decisions: [] });
   expect(taken.files.get('minna/minna-l36.md')).toContain('> -   会う（［事故に～］あう） - encounter [an accident]\n');

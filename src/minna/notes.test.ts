@@ -129,8 +129,28 @@ describe('matchSpelling', () => {
   });
 
   test('keeps a leading ［…］ group for a kana spelling', () => {
-    expect(one({ term: '浴びる', reading: '［シャワーを～］あびる', gloss: 'g' }, word('あびる', null)))
-      .toEqual({ term: 'あびる', reading: '［シャワーを～］あびる', gloss: 'g' });
+    expect(matchSpelling({ term: '浴びる', reading: '［シャワーを～］あびる', gloss: 'g' }, [word('あびる', null)], () => 1))
+      .toEqual({ line: { term: '［シャワーを～］あびる', reading: null, gloss: 'g' }, from: '浴びる' });
+  });
+
+  test('a kana line re-spelled to another kana spelling keeps its note', () => {
+    expect(matchSpelling({ term: '［～が］きれい［な］', reading: null, gloss: 'g' }, [{ term: 'きれいな', reading: null, occurrences: 1, seq: 50 }], () => 50))
+      .toEqual({ line: { term: '［～が］きれいな', reading: null, gloss: 'g' }, from: '［～が］きれい［な］' });
+  });
+
+  test('a kana spelling keeps both the context note and the ［な］', () => {
+    expect(matchSpelling({ term: '大変', reading: '［～は］たいへん［な］', gloss: 'g' }, [{ term: 'たいへん', reading: null, occurrences: 3, seq: 21 }], () => 21))
+      .toEqual({ line: { term: '［～は］たいへん［な］', reading: null, gloss: 'g' }, from: '大変' });
+  });
+
+  test('a kana line with a note, spelled in kanji by the notes, is read by the note and the old kana', () => {
+    expect(matchSpelling({ term: '［かぜを～］ひく', reading: null, gloss: 'catch [a cold]' }, [{ term: '引く', reading: 'ひく', occurrences: 4, seq: 51 }], () => 51))
+      .toEqual({ line: { term: '引く', reading: '［かぜを～］ひく', gloss: 'catch [a cold]' }, from: '［かぜを～］ひく' });
+  });
+
+  test('a kana line with a note whose kana the notes already have is unchanged', () => {
+    const line = { term: '［電話を～］かける', reading: null, gloss: 'g' };
+    expect(matchSpelling(line, [{ term: 'かける', reading: null, occurrences: 9, seq: 50 }], () => 50)).toEqual({ line, from: null });
   });
 
   test.each(['私［x］', '私（わたし）', '私 たち'])('does not take the spelling %s', (term) => {

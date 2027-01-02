@@ -31,23 +31,27 @@ function spokenAs({ term, reading }: { term: string; reading: string | null }): 
   return kana ? kataToHira(kana) : null;
 }
 
-/** The reading of `line` once it is written `term`. */
-function readingFor(line: Line, term: string): string | null {
+/**
+ * The term and reading of `line` once it is written `term`. A kana word gets no reading: the line's
+ * leading context note goes in front of the term (［電話を～］かける), and a trailing ［な］ stays
+ * behind it unless the term ends in な.
+ */
+function respelled(line: Line, term: string): Pick<Line, 'term' | 'reading'> {
   if (isKanaOnly(term)) {
-    // A kana verb keeps its group the way the textbook lines write it: かける（［電話を～］かける）.
-    const group = /^［[^］]*］/.exec(line.reading ?? '')?.[0];
-    return group ? `${group}${term}` : null;
+    const note = /^［[^］]*］/.exec(line.reading ?? line.term)?.[0] ?? '';
+    const trailingNa = [line.term, line.reading].some((part) => part?.endsWith('［な］'));
+    return { term: `${note}${term}${trailingNa && !term.endsWith('な') ? '［な］' : ''}`, reading: null };
   }
   const reading = line.reading ?? line.term;
-  if (!term.endsWith('な') || line.term.endsWith('な')) return reading;
-  return `${reading.replace(/［な］$/, '')}な`;
+  if (!term.endsWith('な') || line.term.endsWith('な')) return { term, reading };
+  return { term, reading: `${reading.replace(/［な］$/, '')}な` };
 }
 
 /**
  * Design 5.5. `from` is the spelling replaced, or null when the line is unchanged.
  * The note word must be the same entry, read the same; only for a な-adjective line
- * (one with ［な］) may it be read with one final な more. Such a line keeps its ［な］
- * when the spelling taken is kana without な.
+ * (one with ［な］) may it be read with one final な more. `respelled` says how the new
+ * spelling is written.
  */
 export function matchSpelling(line: Line, notes: NoteWord[], seqOf: (line: Line) => number | null): { line: Line; from: string | null } {
   const unchanged = { line, from: null };
@@ -70,9 +74,5 @@ export function matchSpelling(line: Line, notes: NoteWord[], seqOf: (line: Line)
     .sort((a, b) => b.occurrences - a.occurrences || (a.term < b.term ? -1 : 1));
   if (!best) return unchanged;
 
-  const trailingNa = [line.term, line.reading].some((part) => part?.endsWith('［な］'));
-  const written = trailingNa && isKanaOnly(best.term) && !best.term.endsWith('な')
-    ? { term: `${best.term}［な］`, reading: null }
-    : { term: best.term, reading: readingFor(line, best.term) };
-  return { line: { ...written, gloss: line.gloss }, from: line.term };
+  return { line: { ...respelled(line, best.term), gloss: line.gloss }, from: line.term };
 }

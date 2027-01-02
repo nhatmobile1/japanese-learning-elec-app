@@ -103,7 +103,9 @@ function verbLine(
   const groups = (japanese.match(GROUP) ?? []).filter((group) => !`${found.term}${found.reading ?? ''}`.includes(group));
   if (groups.length === 0) return line(found.term, found.reading, gloss);
   if (groups.length > 1 || !japanese.endsWith(groups[0])) return 'a ［…］ group before the end of a verb';
-  return line(found.term, `${groups[0]}${found.reading ?? found.term}`, gloss);
+  // A kana verb never gets a reading: its note goes in front of the term (［電話を～］かける).
+  if (found.reading === null) return line(`${groups[0]}${found.term}`, null, gloss);
+  return line(found.term, `${groups[0]}${found.reading}`, gloss);
 }
 
 /** The dictionary form of a ます form: proven, never guessed. */

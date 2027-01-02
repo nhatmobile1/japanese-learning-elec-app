@@ -4,7 +4,7 @@ import type { Decision, Dictionary, SourceEntry } from './types.js';
 
 const dict: Dictionary = {
   dictionaryForms: (polite) => ({ 食べます: [{ term: '食べる', reading: 'たべる' }], 吸います: [{ term: '吸う', reading: 'すう' }],
-    かけます: [{ term: 'かける', reading: null }], 借ります: [{ term: '借りる', reading: 'かりる' }, { term: '借る', reading: 'かる' }] }[polite] ?? []),
+    かけます: [{ term: 'かける', reading: null }], あいます: [{ term: 'あう', reading: null }], 借ります: [{ term: '借りる', reading: 'かりる' }, { term: '借る', reading: 'かる' }] }[polite] ?? []),
   isSuruNoun: (noun) => noun === '勉強' || noun === 'コピー',
 };
 const e = (id: [number, number], kanji: string | null, kana: string, en: string, edition = [1, 2]): SourceEntry => ({ id, edition, kanji, kana, en });
@@ -23,7 +23,9 @@ test.each([
   [e([7, 1], null, 'ナイフ', 'knife'), 'ナイフ - knife'],
   [e([6, 1], '食べます', 'たべます', 'eat'), '食べる（たべる） - eat'],
   [e([6, 3], '吸います［たばこを～］', 'すいます［たばこを～］', 'smoke [a cigarette]'), '吸う（［たばこを～］すう） - smoke [a cigarette]'],
-  [e([7, 9], null, 'かけます［電話を～］', 'make [a telephone call]'), 'かける（［電話を～］かける） - make [a telephone call]'],
+  [e([7, 9], null, 'かけます［電話を～］', 'make [a telephone call]'), '［電話を～］かける - make [a telephone call]'],
+  [e([36, 1], 'あいます［事故に～］', 'あいます［じこに～］', 'encounter [an accident]'), '［事故に～］あう - encounter [an accident]'],
+  [e([14, 2], null, 'コピーします［書類を～］', 'copy [documents]'), '［書類を～］コピーする - copy [documents]'],
   [e([4, 7], '勉強します', 'べんきょうします', 'study'), '勉強する（べんきょうする） - study'],
   [e([14, 1], null, 'コピーします', 'copy'), 'コピーする - copy'],
   [e([8, 2], '親切［な］', 'しんせつ［な］', 'kind'), '親切（しんせつ［な］） - kind'],
@@ -33,6 +35,10 @@ test.each([
   [e([9, 30], '細かい お金', 'こまかい おかね', 'small change'), '細かいお金（こまかいおかね） - small change'],
   [e([2, 4], null, 'この ～', 'this ～'), 'この～ - this ～'],
 ])('%o → %s', (entry, line) => expect(lines([entry])).toEqual([line]));
+
+test('a kana verb settled by a decisions form carries its note on the term', () =>
+  expect(lines([e([29, 3], null, 'つきます［電気が～］', '[a light] come on')], [{ id: [29, 3], source: 'つきます［電気が～］', form: { term: 'つく', reading: null } }]))
+    .toEqual(['［電気が～］つく - [a light] come on']));
 
 test('a sentence is not imported, a first-edition-only entry is not placed at all', () => {
   const placed = placeEntries([e([1, 30], null, 'はじめまして。', 'How do you do?'), e([1, 42], null, 'わたしたち', 'we', [1])], [], dict);
