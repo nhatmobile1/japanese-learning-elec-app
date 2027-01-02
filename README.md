@@ -107,6 +107,48 @@ a grid, where the first column labels the rows and is not searched:
 A cell is matched mainly on its text before the first `<br>`, and `・`, `／` or
 ` / ` there separates alternatives.
 
+## Songs
+
+A song is a `.md` file directly in the vault's `songs/` folder (not one starting
+with `_` or `.`). It is listed under **Songs** in the sidebar and has its own
+page: the lyrics with readings above the kanji and the English under each line,
+and the words of the song. The app only reads the file. This made-up note shows
+the format:
+
+    ---
+    tags: [japanese, song]
+    artist: うたう人（ひと）
+    ---
+
+    # 雨（あめ）の日（ひ）
+
+    > [!quote]+ Lyrics
+    > -   雨（あめ）が　ふーうって　いるよ - The rain is falling
+    > -   まど の　そとを見ている - I am looking out of the window
+    >
+    > -   かさ を　わすーれた - I forgot my umbrella
+
+    > [!example]+ Vocabulary
+    > -   雨（あま）- rain (as sung)
+    > -   忘れる（わすれる）- to forget
+    >     -   かさを忘（わす）れた - I forgot my umbrella
+    > -   流れる（ながれる）- to drift
+
+    > [!tip]+ Grammar & Patterns
+    > -   〜ている - is doing
+
+- **Title:** the first `# ` heading. `artist:` in the frontmatter is optional.
+- **Lyrics:** a `[!quote]` callout, one `sung text - English` per line. A bare
+  `>` line separates stanzas. The sung text is shown exactly as typed.
+- **Words:** the `[!example]` and `[!tip]` callouts. Their lines become words of
+  your notes, but never replace the main line or the kind of a word that a lesson
+  or a textbook has.
+- The lyric lines are shown on the song's page only; search does not find them.
+
+A word's page lists the songs it is in, and a song's title there opens the song.
+The index is rebuilt once at the first start after this change. Lyrics are kept
+for private study, so keep the vault's remote private.
+
 ## Dictionary data
 
 A vocabulary word's page has two sections from the dictionary files of the

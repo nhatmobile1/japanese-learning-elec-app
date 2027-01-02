@@ -890,6 +890,17 @@ h1.wd-hw.long {
   text-decoration: underline;
 }
 
+/* A song's title opens the song; inside the 104px cell it wraps. */
+.occ-song {
+  color: var(--accent);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.occ-song:hover {
+  text-decoration: underline;
+}
+
 /* A grammar-note slug is long; inside the 104px cell its tag wraps instead of overflowing. */
 .occ-ref .tag {
   max-width: 100%;

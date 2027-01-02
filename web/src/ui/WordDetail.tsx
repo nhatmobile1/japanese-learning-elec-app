@@ -2,7 +2,7 @@ import { Fragment, useState, type JSX, type ReactNode } from 'react';
 import { cleanGloss, formatDate, formatMonth, isTextbookSource, textbookTags } from '../lib/content';
 import { headword } from '../lib/furigana';
 import { pageGroups, type PageGroup, type SectionKey } from '../lib/pageLayout';
-import { distinctTextbook, foldLessons, notePlaces } from '../lib/viewModel';
+import { distinctTextbook, foldLessons, notePlaces, songLines } from '../lib/viewModel';
 import type { Entry } from '../types';
 import { DictionarySection } from './DictionarySection';
 import { FormsSection } from './FormsSection';
@@ -126,7 +126,11 @@ export default function WordDetail({
     const textbook = distinctTextbook(occ);
     const lessonOcc = occ.filter((e) => e.source_type === 'lesson').sort(byDateDesc);
     // Grammar notes (and any other non-textbook source) sit with the lesson notes, after them.
-    const otherNotes = occ.filter((e) => e.source_type !== 'lesson' && !isTextbookSource(e.source_type));
+    // Song lines have their own section.
+    const otherNotes = occ.filter(
+      (e) => e.source_type !== 'lesson' && e.source_type !== 'song' && !isTextbookSource(e.source_type),
+    );
+    const songOcc = songLines(occ, data.songs);
     const fold = foldLessons(w.term, lessonOcc);
     const plain = fold.folded ? lessonOcc.filter((e) => !fold.notes.includes(e)) : [];
     const notes = [...fold.notes, ...otherNotes];
@@ -199,6 +203,23 @@ export default function WordDetail({
             </ol>
           </Section>
         )}
+        {songOcc.length > 0 && (
+          <Section title="Songs" count={songOcc.length}>
+            <ol className="occ">
+              {songOcc.map(({ entry: e, slug }) => (
+                <Occurrence
+                  key={e.id}
+                  entry={e}
+                  onOpenNote={onOpenNote}
+                  song={{
+                    title: e.source_ref,
+                    onOpen: slug === null ? null : () => lib.dispatch({ type: 'link', open: { type: 'song', slug } }),
+                  }}
+                />
+              ))}
+            </ol>
+          </Section>
+        )}
         {mentions.length > 0 && (
           <Section title="Mentioned in" count={mentions.length}>
             <ol className="occ">
@@ -237,7 +258,7 @@ export default function WordDetail({
       dictionary: sections.dictionary !== undefined,
       forms: sections.forms !== undefined,
       kanji: (data.reference?.kanji.length ?? 0) > 0,
-      notes: [textbook, plain, notes, mentions, refs].some((list) => list.length > 0),
+      notes: [textbook, plain, notes, songOcc, mentions, refs].some((list) => list.length > 0),
     });
   }
 

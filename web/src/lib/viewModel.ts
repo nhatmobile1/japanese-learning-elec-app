@@ -254,7 +254,9 @@ export function occurrenceRef(e: Pick<Entry, 'source_type' | 'source_ref' | 'sec
     return { kind: 'date', text: formatDate(e.source_ref) };
   }
   const section = e.section ? e.section.split(' (')[0].trim() || null : null;
-  return { kind: 'tag', text: sourceLabel(e.source_ref), section };
+  // Only a textbook's chapter is shortened: a song or note title is shown as typed.
+  const text = isTextbookSource(e.source_type) ? sourceLabel(e.source_ref) : e.source_ref;
+  return { kind: 'tag', text, section };
 }
 
 function isPlain(e: Entry, term: string): boolean {
@@ -304,13 +306,27 @@ export function notePlaces(occurrences: Entry[]): { label: string; file: string 
   const textbook = occurrences.filter((e) => isTextbookSource(e.source_type));
   const seen = new Set<string>();
   const places: { label: string; file: string }[] = [];
-  for (const { source_ref: ref, file } of [...lessons, ...others, ...textbook]) {
+  for (const { source_type: type, source_ref: ref, file } of [...lessons, ...others, ...textbook]) {
     const key = JSON.stringify([file, ref]);
     if (seen.has(key)) continue;
     seen.add(key);
-    places.push({ label: isIsoDate(ref) ? formatDate(ref) : sourceLabel(ref), file });
+    const label = isIsoDate(ref) ? formatDate(ref) : isTextbookSource(type) ? sourceLabel(ref) : ref;
+    places.push({ label, file });
   }
   return places;
+}
+
+export interface SongOccurrence {
+  entry: Entry;
+  slug: string | null;
+}
+
+/** A word's lines from songs: by song title in Japanese order, then file, then line; each with its song's address, null when that song has no page. */
+export function songLines(occurrences: Entry[], songs: WordResponse['songs']): SongOccurrence[] {
+  return occurrences
+    .filter((e) => e.source_type === 'song')
+    .sort((a, b) => a.source_ref.localeCompare(b.source_ref, 'ja') || a.file.localeCompare(b.file) || a.line - b.line)
+    .map((entry) => ({ entry, slug: songs?.find((s) => s.file === entry.file)?.slug ?? null }));
 }
 
 export interface MarkGroup {

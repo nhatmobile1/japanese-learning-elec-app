@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { splitLine } from '../lib/content';
 import { occurrenceRef } from '../lib/viewModel';
 import type { Entry } from '../types';
-import { Ruby } from './Ruby';
+import { JapaneseRuns, Ruby } from './Ruby';
 
 /** Japanese half through Ruby, English half beneath; either may be empty. */
 function Line({ raw, mark }: { raw: string; mark?: string }): JSX.Element {
@@ -22,18 +22,21 @@ function Line({ raw, mark }: { raw: string; mark?: string }): JSX.Element {
 /**
  * One occurrence row (design §7.3): the date or textbook tag on the left, which opens the note
  * in Obsidian, and the line with its parent and children on the right. With `canOpen` false (no
- * vault path) the left cell is plain text.
+ * vault path) the left cell is plain text. With `song` the left cell is the song's title instead,
+ * which opens the song's page when `onOpen` is set.
  */
 export function Occurrence({
   entry,
   mark,
   onOpenNote,
   canOpen = true,
+  song,
 }: {
   entry: Entry;
   mark?: string;
   onOpenNote: (file: string) => void;
   canOpen?: boolean;
+  song?: { title: string; onOpen: (() => void) | null };
 }): JSX.Element {
   const ref = occurrenceRef(entry);
   const label =
@@ -41,7 +44,9 @@ export function Occurrence({
       <time dateTime={entry.source_ref}>{ref.text}</time>
     ) : (
       <>
-        <span className="tag">{ref.text}</span>
+        <span className="tag">
+          <JapaneseRuns text={ref.text} />
+        </span>
         {ref.section && (
           <span className="occ-sect" lang="ja">
             {ref.section}
@@ -55,7 +60,21 @@ export function Occurrence({
   return (
     <li className="occ-row">
       <div className="occ-ref">
-        {canOpen && entry.file ? (
+        {song ? (
+          song.onOpen ? (
+            <button
+              type="button"
+              className="occ-open occ-song"
+              aria-label="Open this song"
+              title="Open this song"
+              onClick={song.onOpen}
+            >
+              <JapaneseRuns text={song.title} />
+            </button>
+          ) : (
+            <JapaneseRuns text={song.title} />
+          )
+        ) : canOpen && entry.file ? (
           <button
             type="button"
             className="occ-open"

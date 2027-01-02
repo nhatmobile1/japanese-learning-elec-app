@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Entry, GrammarPointSummary, SearchResultWord, SongSummary, WordResponse } from '../types';
 import {
   defaultOpen, distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch, itemLinks,
-  markRuby, notePlaces, occurrenceRef, openKey, sentenceRow, songRow, sourceFile, wordRef, wordRow,
+  markRuby, notePlaces, occurrenceRef, openKey, sentenceRow, songLines, songRow, sourceFile, wordRef, wordRow,
 } from './viewModel';
 import { parseFurigana } from './furigana';
 
@@ -270,3 +270,27 @@ test('an open song has its own key and neither external link', () => {
   expect(openKey({ type: 'song', slug: 'song-a' })).toBe('s:song-a');
   expect(itemLinks({ type: 'song', slug: 'song-a' }, null, '/vault')).toEqual({ jisho: null, note: null });
 });
+
+test('songLines: each line with its own song, found by file (Review Focus 4)', () => {
+  const occ = [
+    entry({ id: 1, source_type: 'song', source_ref: 'よる', file: 'songs/b.md', line: 9 }),
+    entry({ id: 2, source_type: 'lesson' }),
+    entry({ id: 3, source_type: 'song', source_ref: 'よる', file: 'songs/a.md', line: 4 }),
+    entry({ id: 4, source_type: 'song', source_ref: 'あさ', file: 'songs/c.md', line: 2 }),
+    entry({ id: 5, source_type: 'song', source_ref: 'よる', file: 'songs/a.md', line: 1 }),
+  ];
+  const songs = [{ file: 'songs/a.md', slug: 'song-a', title: 'よる' }, { file: 'songs/c.md', slug: 'song-c', title: 'あさ' }];
+  expect(songLines(occ, songs).map((l) => [l.entry.id, l.slug])).toEqual([[4, 'song-c'], [5, 'song-a'], [3, 'song-a'], [1, null]]);
+  expect(songLines(occ, undefined).map((l) => l.slug)).toEqual([null, null, null, null]);
+  expect(songLines([entry({ source_type: 'lesson' })], songs)).toEqual([]);
+});
+
+test('a song title is a label as typed, even when it looks like a chapter (Review Focus 5)', () => {
+  expect(occurrenceRef({ source_type: 'song', source_ref: 'Vitamin G', section: null })).toEqual({ kind: 'tag', text: 'Vitamin G', section: null });
+  expect(occurrenceRef({ source_type: 'genki', source_ref: 'Genki G', section: null })).toMatchObject({ text: 'Genki Greetings' });
+  expect(notePlaces([entry({ source_type: 'song', source_ref: 'Route L5', file: 'songs/r.md' })])).toEqual([{ label: 'Route L5', file: 'songs/r.md' }]);
+});
+
+// Passes before this task too; it pins the spec's "a word that is only in a song opens the song note".
+test('the note of a word that is only in a song is the song note', () =>
+  expect(sourceFile([entry({ source_type: 'song', source_ref: 'よる', file: 'songs/a.md' })])).toBe('songs/a.md'));
