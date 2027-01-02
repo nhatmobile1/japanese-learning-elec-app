@@ -82,3 +82,37 @@ describe('parseTextbookFile', () => {
     expect(r.unparsed).toHaveLength(0);
   });
 });
+
+const MINNA = `---
+tags: [japanese, vocabulary, minna, minna-l06]
+textbook: Minna no Nihongo
+chapter: L6
+entry_count: 2
+---
+
+# Minna no Nihongo Lesson 6 — Vocabulary
+
+> [!example]+ Vocabulary (2)
+> -   食べる（たべる） - eat
+> -   吸う（［たばこを～］すう） - smoke [a cigarette]
+
+> [!note]- Left out of the app (1)
+> -   大阪デパート（おおさかデパート） - a fictitious department store
+`;
+
+test('Minna no Nihongo: its own source type, one label, the folded callout ignored', () => {
+  const r = parseTextbookFile(MINNA);
+  expect(r.unparsed).toEqual([]);
+  expect(r.entries.map((e) => [e.term, e.reading, e.gloss, e.sourceType, e.sourceRef, e.section])).toEqual([
+    ['食べる', 'たべる', 'eat', 'minna', 'Minna no Nihongo L6', null],
+    ['吸う', 'すう', 'smoke [a cigarette]', 'minna', 'Minna no Nihongo L6', null],
+  ]);
+});
+
+test.each(['MINNA NO NIHONGO II', 'Minna no Nihongo 2nd edition', 'minna no nihongo'])('"%s" is Minna no Nihongo', (name) => {
+  const r = parseTextbookFile(MINNA.replace('textbook: Minna no Nihongo', `textbook: ${name}`).replace('chapter: L6', 'chapter: L31'));
+  expect(r.entries[0]).toMatchObject({ sourceType: 'minna', sourceRef: 'Minna no Nihongo L31' });
+});
+
+test('another textbook name still falls to Quartet, as before', () =>
+  expect(parseTextbookFile(MINNA.replace('Minna no Nihongo\n', 'Tobira\n')).entries[0]).toMatchObject({ sourceType: 'quartet', sourceRef: 'Quartet I L6' }));

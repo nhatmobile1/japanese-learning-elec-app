@@ -3,7 +3,7 @@ import path from 'node:path';
 import type { DatabaseSync } from 'node:sqlite';
 import { transaction } from './db.js';
 import { foldForSearch, isKanaOnly, normalizeTerm } from './lib/japanese.js';
-import { chapterOf } from './lib/textbook.js';
+import { chapterOf, TEXTBOOK_SOURCE_TYPES } from './lib/textbook.js';
 import { parseGrammarNote } from './parser/parseGrammarNote.js';
 import { parseLessonFile } from './parser/parseLessonFile.js';
 import { parseTextbookFile } from './parser/parseTextbookFile.js';
@@ -103,14 +103,15 @@ function indexFile(db: DatabaseSync, vaultPath: string, relPath: string): number
 
 /**
  * Sortable textbook key from the first textbook source: Genki L8 → "1-08", Quartet I L5 → "2-05",
- * Genki G (greetings) → "1-00", recognised by chapterOf as the textbook view does.
+ * Minna no Nihongo L6 → "3-06", Genki G (greetings) → "1-00", recognised by chapterOf as the textbook view does.
  */
 function chapterSortKey(sources: { sourceType: string; sourceRef: string }[]): string | null {
   for (const s of sources) {
-    if (s.sourceType !== 'genki' && s.sourceType !== 'quartet') continue;
+    const book = (TEXTBOOK_SOURCE_TYPES as readonly string[]).indexOf(s.sourceType);
+    if (book < 0) continue;
     const chapter = chapterOf(s.sourceRef) === 0 ? '0' : s.sourceRef.match(/L(\d+)/i)?.[1];
     if (chapter === undefined) continue;
-    return `${s.sourceType === 'genki' ? '1' : '2'}-${chapter.padStart(2, '0')}`;
+    return `${book + 1}-${chapter.padStart(2, '0')}`;
   }
   return null;
 }

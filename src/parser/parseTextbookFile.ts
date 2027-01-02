@@ -19,11 +19,13 @@ export function parseTextbookFile(content: string): ParseResult {
   if (!fm.textbook || !fm.chapter) return { entries: [], unparsed: [] }; // index/MOC file
 
   const tb = fm.textbook.toLowerCase();
-  const sourceType: SourceType = tb.includes('genki') ? 'genki' : 'quartet';
+  const sourceType: SourceType = tb.includes('genki') ? 'genki' : tb.includes('minna') ? 'minna' : 'quartet';
   const label =
     sourceType === 'genki'
       ? 'Genki'
-      : `Quartet ${(fm.textbook.match(/quartet\s+(\S+)/i)?.[1] ?? 'I').toUpperCase()}`;
+      : sourceType === 'minna'
+        ? 'Minna no Nihongo'
+        : `Quartet ${(fm.textbook.match(/quartet\s+(\S+)/i)?.[1] ?? 'I').toUpperCase()}`;
   const sourceRef = `${label} ${fm.chapter}`;
 
   const entries: ParsedEntry[] = [];

@@ -9,7 +9,7 @@ import type { WordReference } from './dict/types.js';
 import { search, textbookWords } from './search.js';
 import { loadGrammarContent, SLUG_RE } from './grammar/load.js';
 import { titleMatchesTerm } from './grammar/match.js';
-import { textbookOf } from './lib/textbook.js';
+import { TEXTBOOK_SOURCES_SQL, textbookOf } from './lib/textbook.js';
 import { mergeNoteHits } from './notes/merge.js';
 import type { NoteStore } from './notes/store.js';
 import { isThisMachine } from './peer.js';
@@ -92,7 +92,7 @@ function textbookCounts(db: DatabaseSync): { name: string; count: number }[] {
     .prepare(
       `SELECT DISTINCT e.norm_term AS norm_term, e.source_ref AS source_ref
        FROM entries e JOIN words w ON w.norm_term = e.norm_term AND w.kind = 'vocab'
-       WHERE e.source_type IN ('genki', 'quartet')`,
+       WHERE e.source_type IN (${TEXTBOOK_SOURCES_SQL})`,
     )
     .all() as { norm_term: string; source_ref: string }[];
   const byBook = new Map<string, Set<string>>();

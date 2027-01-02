@@ -1,5 +1,5 @@
 export type EntryKind = 'vocab' | 'grammar' | 'sentence';
-export type SourceType = 'lesson' | 'genki' | 'quartet' | 'grammar-note';
+export type SourceType = 'lesson' | 'genki' | 'quartet' | 'minna' | 'grammar-note';
 
 export interface ParsedEntry {
   term: string | null;

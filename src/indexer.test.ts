@@ -143,3 +143,45 @@ describe('reindexFile / removeFile', () => {
     expect(w.occurrence_count).toBe(1);
   });
 });
+
+/** Genki, Quartet and two Minna no Nihongo chapters that share words. */
+function makeMinnaVault(dir: string): void {
+  const chapter = (rel: string, textbook: string, ch: string, lines: string[]) => {
+    const file = path.join(dir, 'vocabulary', rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(
+      file,
+      `---\ntextbook: ${textbook}\nchapter: ${ch}\n---\n\n> [!example]+ Vocabulary\n` + lines.map((l) => `> -   ${l}\n`).join(''),
+    );
+  };
+  chapter('genki/genki-l08.md', 'Genki 3rd Edition', 'L8', ['雨（あめ） - rain', '食べる（たべる） - to eat']);
+  chapter('minna/minna-l06.md', 'Minna no Nihongo', 'L6', ['食べる（たべる） - eat', 'ナイフ - knife']);
+  chapter('minna/minna-l31.md', 'Minna no Nihongo', 'L31', ['続ける（つづける） - continue']);
+  chapter('quartet-1/quartet-l05.md', 'QUARTET I', 'L5', ['流れる（ながれる） - to flow', '続ける（つづける） - to continue']);
+}
+
+describe('Minna no Nihongo', () => {
+  let dir: string;
+  let d: DatabaseSync;
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-minna-'));
+    makeMinnaVault(dir);
+    d = openDb(':memory:');
+    indexVault(d, dir);
+  });
+  afterAll(() => {
+    d.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const sortOf = (normTerm: string) =>
+    (d.prepare('SELECT chapter_sort FROM words WHERE norm_term = ?').get(normTerm) as { chapter_sort: string }).chapter_sort;
+
+  test('chapter_sort: Genki first, then Quartet; Minna no Nihongo is prefix 3', () => {
+    expect(sortOf('ないふ')).toBe('3-06');
+    expect(sortOf('食べる')).toBe('1-08');
+    // The first textbook source in file order wins: minna/ is read before quartet-1/.
+    expect(sortOf('続ける')).toBe('3-31');
+    expect(sortOf('流れる')).toBe('2-05');
+  });
+});

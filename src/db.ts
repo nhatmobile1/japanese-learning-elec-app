@@ -1,7 +1,9 @@
 import { DatabaseSync } from 'node:sqlite';
 
-// v3: added grammar_points (rebuild artifact — dropped and reindexed at startup).
-const SCHEMA_VERSION = 3;
+// The index is a rebuild artifact: on an older version, tables are dropped and reindexed at startup.
+// v3: added grammar_points.
+// v4: entries accepts the source type 'minna' (its check constraint changed, so the table is rebuilt).
+const SCHEMA_VERSION = 4;
 
 export function openDb(dbPath: string): DatabaseSync {
   const db = new DatabaseSync(dbPath);
@@ -26,7 +28,7 @@ export function transaction<T>(db: DatabaseSync, fn: () => T): T {
 export function createSchema(db: DatabaseSync): void {
   const version = (db.prepare('PRAGMA user_version').get() as { user_version: number }).user_version;
   if (version < SCHEMA_VERSION) {
-    db.exec('DROP TABLE IF EXISTS words; DROP TABLE IF EXISTS grammar_points;');
+    db.exec('DROP TABLE IF EXISTS entries; DROP TABLE IF EXISTS words; DROP TABLE IF EXISTS grammar_points;');
     db.exec(`PRAGMA user_version = ${SCHEMA_VERSION}`);
   }
   db.exec(`
@@ -37,7 +39,7 @@ export function createSchema(db: DatabaseSync): void {
       gloss TEXT,
       raw TEXT NOT NULL,
       kind TEXT NOT NULL CHECK (kind IN ('vocab','grammar','sentence')),
-      source_type TEXT NOT NULL CHECK (source_type IN ('lesson','genki','quartet','grammar-note')),
+      source_type TEXT NOT NULL CHECK (source_type IN ('lesson','genki','quartet','minna','grammar-note')),
       source_ref TEXT NOT NULL,
       section TEXT,
       file TEXT NOT NULL,

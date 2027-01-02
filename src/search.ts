@@ -1,6 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import { foldForSearch } from './lib/japanese.js';
-import { chapterOf, textbookOf } from './lib/textbook.js';
+import { chapterOf, TEXTBOOK_SOURCES_SQL, textbookOf } from './lib/textbook.js';
 
 /** Where in a page's tables a chart-row hit landed. */
 export interface ChartAnchor {
@@ -215,7 +215,7 @@ function searchGrammarPoints(
 }
 
 /**
- * Words with a textbook entry (genki/quartet) in the named textbook, mapped to
+ * Words with a textbook entry in the named textbook, mapped to
  * their lowest chapter within that textbook (null when no chapter is known).
  * LIKE only narrows the rows; textbookOf is the authority on membership.
  */
@@ -223,7 +223,7 @@ export function textbookWords(db: DatabaseSync, name: string): Map<string, numbe
   const rows = db
     .prepare(
       `SELECT norm_term, source_ref FROM entries
-       WHERE source_type IN ('genki', 'quartet') AND norm_term IS NOT NULL
+       WHERE source_type IN (${TEXTBOOK_SOURCES_SQL}) AND norm_term IS NOT NULL
          AND (source_ref = @name OR source_ref LIKE @prefix ESCAPE '\\')`,
     )
     .all({ name, prefix: `${escapeLike(name)} %` }) as { norm_term: string; source_ref: string }[];
