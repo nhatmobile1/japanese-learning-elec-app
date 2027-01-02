@@ -7,6 +7,7 @@ import { openDb } from './db.js';
 import { indexVault } from './indexer.js';
 import { search, textbookWords } from './search.js';
 import { makeFixtureVault, makeGrammarFixture } from '../tests/fixture.js';
+import { makeMinnaVault } from '../tests/minnaVault.js';
 import { loadGrammarPoints } from './grammar/load.js';
 import { createApp } from './app.js';
 import { indexGrammarPoints } from './grammar/indexGrammar.js';
@@ -323,22 +324,6 @@ describe('textbook browse over a larger list', () => {
     expect((await page('kind=vocab&sort=chapter&textbook=Genki&page=2')).results.map((r) => r.term)).toEqual(expected.slice(200));
   });
 });
-
-/** Genki, Quartet and two Minna no Nihongo chapters that share words. */
-function makeMinnaVault(dir: string): void {
-  const chapter = (rel: string, textbook: string, ch: string, lines: string[]) => {
-    const file = path.join(dir, 'vocabulary', rel);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.writeFileSync(
-      file,
-      `---\ntextbook: ${textbook}\nchapter: ${ch}\n---\n\n> [!example]+ Vocabulary\n` + lines.map((l) => `> -   ${l}\n`).join(''),
-    );
-  };
-  chapter('genki/genki-l08.md', 'Genki 3rd Edition', 'L8', ['雨（あめ） - rain', '食べる（たべる） - to eat']);
-  chapter('minna/minna-l06.md', 'Minna no Nihongo', 'L6', ['食べる（たべる） - eat', 'ナイフ - knife']);
-  chapter('minna/minna-l31.md', 'Minna no Nihongo', 'L31', ['続ける（つづける） - continue']);
-  chapter('quartet-1/quartet-l05.md', 'QUARTET I', 'L5', ['流れる（ながれる） - to flow', '続ける（つづける） - to continue']);
-}
 
 describe('Minna no Nihongo', () => {
   let dir: string;
