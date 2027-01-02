@@ -11,6 +11,7 @@ import { loadGrammarPoints, resolveGrammarDataPath } from './grammar/load.js';
 import { indexVault, rebuildWords } from './indexer.js';
 import { listenWithRetry } from './listen.js';
 import { NoteStore } from './notes/store.js';
+import { SongStore } from './songs/store.js';
 import { startWatcher } from './watcher.js';
 
 // Under Electron's utilityProcess this exists; under plain node it doesn't.
@@ -22,6 +23,7 @@ async function main(): Promise<void> {
   const db = openDb(config.dbPath);
 
   const notes = new NoteStore();
+  const songs = new SongStore();
   const vaultExists = fs.existsSync(config.vaultPath);
   if (!vaultExists) {
     const existing = (db.prepare('SELECT COUNT(*) AS n FROM entries').get() as { n: number }).n;
@@ -29,6 +31,7 @@ async function main(): Promise<void> {
       console.warn(`[server] vault not found at ${config.vaultPath} — serving stale index (${existing} entries)`);
       rebuildWords(db);
       notes.load(config.vaultPath);
+      songs.load(config.vaultPath);
     } else {
       console.error(`[server] vault not found at ${config.vaultPath} and no existing index. Set VAULT_PATH.`);
       process.exit(1);
@@ -38,7 +41,8 @@ async function main(): Promise<void> {
     const { files, entries } = indexVault(db, config.vaultPath);
     console.log(`[server] indexed ${entries} entries from ${files} files in ${Date.now() - t0}ms`);
     notes.load(config.vaultPath);
-    startWatcher(db, config.vaultPath, notes);
+    songs.load(config.vaultPath);
+    startWatcher(db, config.vaultPath, notes, songs);
   }
 
   const grammarPath = resolveGrammarDataPath(config.grammarDataPath, config.grammarFallbackPath);
