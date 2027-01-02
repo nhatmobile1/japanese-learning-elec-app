@@ -1,4 +1,8 @@
-/** From the source entries to the note files and the report. Reads and writes no file. */
+/**
+ * From the source entries to the note files and the report. Reads and writes no file.
+ * A line takes the spelling of the notes unless its decisions row says keepSpelling,
+ * or that would give two lines of one entry the same term.
+ */
 import { kataToHira, normalizeTerm } from '../lib/japanese.js';
 import { INDEX_PATH, indexPage, lessonFile, lessonPath, readBack } from './files.js';
 import { matchSpelling, type NoteWord } from './notes.js';
@@ -20,7 +24,7 @@ export function run(opts: {
 }): { files: Map<string, string>; report: Report } {
   const { entries, decisions, dict, sourceVersion, notes, matchOf } = opts;
   const placed = placeEntries(entries, decisions, dict);
-  const rowIds = new Set(decisions.map((row) => row.id.join('-')));
+  const rows = new Map(decisions.map((row) => [row.id.join('-'), row]));
   const report: Report = {
     sourceVersion,
     secondEdition: entries.filter((entry) => entry.edition.includes(2)).length,
@@ -42,7 +46,8 @@ export function run(opts: {
     const id = item.entry.id.join('-');
     let lesson = lessons.get(number);
     if (!lesson) lessons.set(number, (lesson = { vocabulary: [], leftOut: [] }));
-    if (rowIds.has(id)) report.decided.push(id);
+    const row = rows.get(id);
+    if (row) report.decided.push(id);
 
     if (item.where === 'not imported') {
       report.notImported++;
@@ -51,12 +56,16 @@ export function run(opts: {
       lesson.leftOut.push(...item.lines);
     } else {
       report.vocabularyEntries++;
+      const taken = new Set(item.lines.map((own) => normalizeTerm(own.term)));
       for (const own of item.lines) {
         let line = own;
-        if (notes) {
+        if (notes && !row?.keepSpelling) {
           const matched = matchSpelling(own, notes, (l) => matchOf(l).seq);
-          if (matched.from !== null) report.changedSpellings.push({ id, from: matched.from, to: matched.line.term });
-          line = matched.line;
+          if (matched.from !== null && !taken.has(normalizeTerm(matched.line.term))) {
+            taken.add(normalizeTerm(matched.line.term));
+            report.changedSpellings.push({ id, from: matched.from, to: matched.line.term });
+            line = matched.line;
+          }
         }
         lesson.vocabulary.push(line);
         if (matchOf(line).ambiguous) report.undecided.push(`${id} ${line.term}`);

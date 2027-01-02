@@ -28,7 +28,7 @@ export function loadNoteWords(indexFile: string, ref: Reference): NoteWord[] {
 function spokenAs({ term, reading }: { term: string; reading: string | null }): string | null {
   const bare = withoutGroups(term);
   const kana = withoutGroups(reading ?? '') || (isKanaOnly(bare) ? bare : '');
-  return kana ? kataToHira(kana).replace(/な$/, '') : null;
+  return kana ? kataToHira(kana) : null;
 }
 
 /** The reading of `line` once it is written `term`. */
@@ -43,7 +43,12 @@ function readingFor(line: Line, term: string): string | null {
   return `${reading.replace(/［な］$/, '')}な`;
 }
 
-/** Design 5.5. `from` is the spelling replaced, or null when the line is unchanged. */
+/**
+ * Design 5.5. `from` is the spelling replaced, or null when the line is unchanged.
+ * The note word must be the same entry, read the same; only for a な-adjective line
+ * (one with ［な］) may it be read with one final な more. Such a line keeps its ［な］
+ * when the spelling taken is kana without な.
+ */
 export function matchSpelling(line: Line, notes: NoteWord[], seqOf: (line: Line) => number | null): { line: Line; from: string | null } {
   const unchanged = { line, from: null };
   const own = normalizeTerm(line.term);
@@ -53,11 +58,21 @@ export function matchSpelling(line: Line, notes: NoteWord[], seqOf: (line: Line)
   const spoken = spokenAs(line);
   if (seq === null || spoken === null) return unchanged;
 
+  const naAdjective = [line.term, line.reading].some((part) => part?.includes('［な］'));
+  const readAlike = (note: NoteWord) => {
+    const theirs = spokenAs(note);
+    return theirs === spoken || (naAdjective && theirs === `${spoken}な`);
+  };
+
   const [best] = notes
     // A term with a group, furigana or a space is a phrase as noted, not a spelling to copy.
-    .filter((note) => note.seq === seq && spokenAs(note) === spoken && !/[［（\s]/.test(note.term))
+    .filter((note) => note.seq === seq && readAlike(note) && !/[［（\s]/.test(note.term))
     .sort((a, b) => b.occurrences - a.occurrences || (a.term < b.term ? -1 : 1));
   if (!best) return unchanged;
 
-  return { line: { term: best.term, reading: readingFor(line, best.term), gloss: line.gloss }, from: line.term };
+  const trailingNa = [line.term, line.reading].some((part) => part?.endsWith('［な］'));
+  const written = trailingNa && isKanaOnly(best.term) && !best.term.endsWith('な')
+    ? { term: `${best.term}［な］`, reading: null }
+    : { term: best.term, reading: readingFor(line, best.term) };
+  return { line: { ...written, gloss: line.gloss }, from: line.term };
 }

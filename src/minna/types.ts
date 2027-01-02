@@ -13,6 +13,8 @@ export interface Decision {
   form?: { term: string; reading: string | null };
   lines?: { term: string; reading: string | null; gloss?: string }[];
   gloss?: string;
+  /** The entry's lines are written as placed, never re-spelled from the notes. */
+  keepSpelling?: true;
 }
 
 export type Placed =

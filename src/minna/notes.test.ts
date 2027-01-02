@@ -137,4 +137,19 @@ describe('matchSpelling', () => {
     const line = { term: 'わたし', reading: null, gloss: 'g' };
     expect(one(line, word(term, 'わたし'))).toEqual(line);
   });
+
+  test('ignores a note word\'s final な only for a な-adjective line', () => {
+    const himaNotes: NoteWord[] = [{ term: '暇な', reading: 'ひまな', occurrences: 2, seq: 20 }];
+    const seq20 = () => 20;
+    expect(matchSpelling({ term: '暇', reading: 'ひま', gloss: 'free time' }, himaNotes, seq20).from).toBeNull();
+    expect(matchSpelling({ term: '暇', reading: 'ひま［な］', gloss: 'free' }, himaNotes, seq20))
+      .toEqual({ line: { term: '暇な', reading: 'ひまな', gloss: 'free' }, from: '暇' });
+  });
+
+  test('a な-adjective keeps its ［な］ when the notes spell it in kana', () => {
+    const taihenNotes: NoteWord[] = [{ term: 'たいへん', reading: null, occurrences: 3, seq: 21 }];
+    expect(matchSpelling({ term: '大変', reading: 'たいへん［な］', gloss: 'hard' }, taihenNotes, () => 21))
+      .toEqual({ line: { term: 'たいへん［な］', reading: null, gloss: 'hard' }, from: '大変' });
+  });
+
 });

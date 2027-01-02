@@ -4,7 +4,10 @@ import { run } from './run.js';
 import type { Decision, Dictionary, Line, SourceEntry } from './types.js';
 
 const dict: Dictionary = {
-  dictionaryForms: (polite) => (polite === '食べます' ? [{ term: '食べる', reading: 'たべる' }] : []),
+  dictionaryForms: (polite) => {
+    if (polite === '食べます') return [{ term: '食べる', reading: 'たべる' }];
+    return polite === 'あいます' ? [{ term: 'あう', reading: null }] : [];
+  },
   isSuruNoun: () => false,
 };
 const e = (id: [number, number], kanji: string | null, kana: string, en: string, edition = [1, 2]): SourceEntry => ({ id, edition, kanji, kana, en });
@@ -81,4 +84,26 @@ test('a line the app would read differently is reported', () => {
     decisions: [{ id: [5, 1], source: '２、３日', lines: [{ term: '２、３日', reading: '２、３にち' }] }],
   });
   expect(report.readBackProblems).toEqual([expect.stringContaining('２、３日')]);
+});
+
+test('two lines of one entry keep both spellings of the book, whichever the notes have', () => {
+  const warm = e([12, 8], '暖かい、温かい', 'あたたかい', 'warm');
+  const warmRow: Decision = { id: [12, 8], source: '暖かい、温かい', lines: [{ term: '暖かい', reading: 'あたたかい' }, { term: '温かい', reading: 'あたたかい' }] };
+  for (const noteTerm of ['暖かい', '温かい']) {
+    const { files, report } = run({ entries: [warm], decisions: [warmRow], dict, sourceVersion: '1.1.2',
+      notes: [{ term: noteTerm, reading: 'あたたかい', occurrences: 2, seq: 30 }], matchOf: () => ({ seq: 30, ambiguous: false }) });
+    expect(files.get('minna/minna-l12.md')).toContain('> -   暖かい（あたたかい） - warm\n> -   温かい（あたたかい） - warm\n');
+    expect(report.changedSpellings).toEqual([]);
+  }
+});
+
+test('a row with keepSpelling keeps the spelling of the book', () => {
+  const meet = e([36, 1], 'あいます［事故に～］', 'あいます［じこに～］', 'encounter [an accident]');
+  const opts = { entries: [meet], dict, sourceVersion: '1.1.2', notes: [{ term: '会う', reading: 'あう', occurrences: 5, seq: 40 }], matchOf: () => ({ seq: 40, ambiguous: false }) };
+  const kept = run({ ...opts, decisions: [{ id: [36, 1], source: 'あいます［事故に～］', keepSpelling: true }] });
+  expect(kept.files.get('minna/minna-l36.md')).toContain('> -   あう（［事故に～］あう） - encounter [an accident]\n');
+  expect(kept.report.changedSpellings).toEqual([]);
+  const taken = run({ ...opts, decisions: [] });
+  expect(taken.files.get('minna/minna-l36.md')).toContain('> -   会う（［事故に～］あう） - encounter [an accident]\n');
+  expect(taken.report.changedSpellings).toHaveLength(1);
 });
