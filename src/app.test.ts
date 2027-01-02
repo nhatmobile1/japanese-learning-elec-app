@@ -5,12 +5,15 @@ import { afterAll, beforeAll, describe, expect, test } from 'vitest';
 import type { DatabaseSync } from 'node:sqlite';
 import { createApp } from './app.js';
 import { openDb } from './db.js';
-import { indexVault } from './indexer.js';
+import { indexVault, reindexFile } from './indexer.js';
 import { makeFixtureVault, makeGrammarFixture } from '../tests/fixture.js';
 import { makeMinnaVault } from '../tests/minnaVault.js';
+import { makeSongVault, SONG } from '../tests/songVault.js';
 import { loadGrammarPoints } from './grammar/load.js';
 import { indexGrammarPoints } from './grammar/indexGrammar.js';
 import { NoteStore } from './notes/store.js';
+import { parseSong } from './songs/parseSong.js';
+import { SongStore } from './songs/store.js';
 
 let vault: string;
 let grammarDir: string;
@@ -445,5 +448,91 @@ describe('Minna no Nihongo', () => {
       { sourceType: 'genki', sourceRef: 'Genki L8' },
       { sourceType: 'minna', sourceRef: 'Minna no Nihongo L6' },
     ]);
+  });
+});
+
+describe('songs', () => {
+  let dir: string;
+  let d: DatabaseSync;
+  let store: SongStore;
+  let sapp: ReturnType<typeof createApp>;
+
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-songs-'));
+    makeFixtureVault(dir);
+    makeSongVault(dir);
+    fs.writeFileSync(
+      path.join(dir, 'Songs/second.md'),
+      '# 雨の日\n\n> [!quote]\n> - あ\n\n> [!example]\n> - 忘れる（わすれる）- to leave behind\n',
+    );
+    d = openDb(':memory:');
+    indexVault(d, dir);
+    store = new SongStore();
+    store.load(dir);
+    sapp = createApp(d, { vaultPath: dir, songs: store });
+  });
+  afterAll(() => {
+    d.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const get = async <T>(url: string) => (await (await sapp.request(url)).json()) as T;
+
+  test('GET /api/songs lists every song, two with one title included (Review Focus 4)', async () => {
+    const body = await get<{ total: number; results: Record<string, unknown>[] }>('/api/songs');
+    expect(body.total).toBe(2);
+    expect(body.results.map((s) => [s.slug, s.title, s.file, s.lineCount, s.wordCount])).toEqual([
+      ['song-rainy-day', '雨の日', 'Songs/rainy-day.md', 3, 4],
+      ['song-second', '雨の日', 'Songs/second.md', 1, 1],
+    ]);
+    expect(body.results[0]).toMatchObject({ titleRuby: '雨（あめ）の日（ひ）', titleReading: 'あめのひ', artist: 'うたう人（ひと）' });
+    expect(body.results[0]).not.toHaveProperty('stanzas');
+  });
+
+  test('GET /api/songs/:slug gives the sheet and the word lines in file order', async () => {
+    const body = await get<{ song: unknown; stanzas: unknown; words: { raw: string; gloss: string; kind: string; word: Record<string, unknown> | null }[] }>('/api/songs/song-rainy-day');
+    expect(body.song).toMatchObject({ slug: 'song-rainy-day', title: '雨の日', file: 'Songs/rainy-day.md', wordCount: 4 });
+    expect(body.stanzas).toEqual(parseSong(SONG, 'rainy-day.md').stanzas);
+    expect(body.words.map((w) => [w.raw, w.gloss, w.kind, w.word?.normTerm])).toEqual([
+      ['雨（あま）- rain (as sung)', 'rain (as sung)', 'vocab', '雨'],
+      ['忘れる（わすれる）- to forget', 'to forget', 'vocab', '忘れる'],
+      ['流れる（ながれる）- to drift', 'to drift', 'vocab', '流れる'],
+      ['〜ている - is doing', 'is doing', 'grammar', 'ている'],
+    ]);
+    // The row opens the word as the lists carry it: the notes' main line, not the song's.
+    expect(body.words[0].word).toMatchObject({ term: '雨', reading: 'あめ', kind: 'vocab' });
+  });
+
+  test('a bad address is refused, an unknown one is not found, and no store means no songs', async () => {
+    expect((await sapp.request('/api/songs/Song_1')).status).toBe(400);
+    expect((await sapp.request('/api/songs/song-none')).status).toBe(404);
+    expect((await createApp(d).request('/api/songs/song-rainy-day')).status).toBe(404);
+    expect(await (await createApp(d).request('/api/songs')).json()).toEqual({ total: 0, results: [] });
+  });
+
+  test('a word names each of its songs by file (Review Focus 4)', async () => {
+    const url = '/api/word/' + encodeURIComponent('忘れる');
+    const body = await get<{ songs: unknown; occurrences: { source_type: string }[] }>(url);
+    expect(body.songs).toEqual([
+      { file: 'Songs/rainy-day.md', slug: 'song-rainy-day', title: '雨の日' },
+      { file: 'Songs/second.md', slug: 'song-second', title: '雨の日' },
+    ]);
+    expect(body.occurrences.filter((o) => o.source_type === 'song')).toHaveLength(2);
+    expect((await get<{ songs: unknown }>('/api/word/' + encodeURIComponent('還付'))).songs).toEqual([]);
+    expect(((await (await createApp(d).request(url)).json()) as { songs: unknown }).songs).toEqual([]);
+  });
+
+  // The next two change the store and the vault: keep them last.
+  test('a line whose song has no page names no song (Review Focus 4)', async () => {
+    store.remove('Songs/second.md');
+    const body = await get<{ songs: { file: string }[] }>('/api/word/' + encodeURIComponent('忘れる'));
+    expect(body.songs.map((s) => s.file)).toEqual(['Songs/rainy-day.md']);
+  });
+
+  test('/api/unparsed covers song files', async () => {
+    fs.writeFileSync(path.join(dir, 'Songs/bad.md'), '> [!quote]\n> - あ\n>     - nested\n');
+    reindexFile(d, dir, 'Songs/bad.md');
+    const body = await get<{ rows: { file: string; line: number; reason: string }[] }>('/api/unparsed');
+    expect(body.rows.filter((r) => r.file === 'Songs/bad.md')).toMatchObject([{ line: 3, reason: 'nested bullet in lyrics' }]);
   });
 });

@@ -13,11 +13,13 @@ import { TEXTBOOK_SOURCES_SQL, textbookOf } from './lib/textbook.js';
 import { mergeNoteHits } from './notes/merge.js';
 import type { NoteStore } from './notes/store.js';
 import { isThisMachine } from './peer.js';
+import type { SongStore } from './songs/store.js';
 
 export interface AppOptions {
   grammarDataPath?: string | null;
   vaultPath?: string | null;
   notes?: NoteStore | null;
+  songs?: SongStore | null;
   reference?: Reference | null;
   choices?: ChoiceStore | null;
   /** The configured bind address, allowed as a host for writes beside the local ones. */
@@ -153,6 +155,32 @@ function wordNotes(db: DatabaseSync, normTerm: string) {
   return { word: word ?? null, occurrences, mentions };
 }
 
+/** The songs a word is in, by file: two songs can share a title. A file without a page is left out. */
+function songsOf(db: DatabaseSync, songs: SongStore, normTerm: string) {
+  const rows = db
+    .prepare("SELECT DISTINCT file FROM entries WHERE norm_term = ? AND source_type = 'song' ORDER BY file")
+    .all(normTerm) as { file: string }[];
+  return rows.flatMap(({ file }) => {
+    const page = songs.byFile(file);
+    return page ? [{ file, slug: page.slug, title: page.title }] : [];
+  });
+}
+
+/** A song's top-level word lines in line order, each with its word as list rows carry it. */
+function songWords(db: DatabaseSync, file: string) {
+  const lines = db
+    .prepare(
+      `SELECT id, raw, gloss, kind, norm_term FROM entries
+       WHERE file = ? AND parent_id IS NULL AND kind IN ('vocab', 'grammar') ORDER BY line`,
+    )
+    .all(file) as { id: number; raw: string; gloss: string | null; kind: string; norm_term: string | null }[];
+  const wordStmt = db.prepare('SELECT * FROM words WHERE norm_term = ?');
+  return lines.map(({ norm_term, ...line }) => {
+    const word = norm_term === null ? undefined : (wordStmt.get(norm_term) as unknown as WordRow | undefined);
+    return { ...line, word: word ? wordToResult(word) : null };
+  });
+}
+
 /**
  * True when a write comes from the app's own page. The host check stops a site whose name was
  * pointed at this machine; the origin check stops any other site's page.
@@ -248,7 +276,9 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
       .filter((p) => titleMatchesTerm(p.title, normTerm))
       .map((p) => ({ slug: p.slug, title: p.title, jlptLevel: p.jlpt_level }));
 
-    return c.json({ word, occurrences, mentions, grammarRefs, reference: readableReferenceFor(notes) });
+    const songs = opts.songs ? songsOf(db, opts.songs, normTerm) : [];
+
+    return c.json({ word, occurrences, mentions, grammarRefs, reference: readableReferenceFor(notes), songs });
   });
 
   app.put('/api/word/:normTerm/dictionary-choice', async (c) => {
@@ -443,6 +473,20 @@ export function createApp(db: DatabaseSync, opts: AppOptions = {}): Hono {
         lessonCount: w.lesson_count,
       }));
     return c.json({ point: grammarRowToResult(row), content, lessonNotes });
+  });
+
+  app.get('/api/songs', (c) => {
+    const results = opts.songs?.list() ?? [];
+    return c.json({ total: results.length, results });
+  });
+
+  app.get('/api/songs/:slug', (c) => {
+    const slug = c.req.param('slug');
+    if (!SLUG_RE.test(slug)) return c.json({ error: 'bad slug' }, 400);
+    const page = opts.songs?.get(slug);
+    if (!page) return c.json({ error: 'not found' }, 404);
+    const { stanzas, ...song } = page;
+    return c.json({ song, stanzas, words: songWords(db, page.file) });
   });
 
   return app;

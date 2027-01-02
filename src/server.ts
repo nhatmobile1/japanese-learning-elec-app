@@ -65,7 +65,7 @@ async function main(): Promise<void> {
     : null;
 
   const app = createApp(db, {
-    grammarDataPath: grammarPath, vaultPath: config.vaultPath, notes, reference, choices, host: config.host,
+    grammarDataPath: grammarPath, vaultPath: config.vaultPath, notes, songs, reference, choices, host: config.host,
   });
   app.get('/api/*', (c) => c.json({ error: 'not found' }, 404));
   // @hono/node-server's serveStatic treats root/path as cwd-relative; the shell
