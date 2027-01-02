@@ -193,6 +193,28 @@ Choices are made on this Mac. When `HOST` opens the app to other devices
 (`HOST=0.0.0.0`), they can read it, but a save from them is refused and the page
 shows "Couldn't save your choice."
 
+## Importing Minna no Nihongo vocabulary
+
+A development tool, separate from the app, that turns the textbook's vocabulary
+into note files: one per lesson and an index page. It writes only into the
+folder you name.
+
+Download the source file by hand from <https://github.com/vitto4/MinnaNoDS> at
+version 1.1.2, and keep it outside this repository. Then:
+
+    npm run minna:import -- --source <minna-no-ds.yaml> --out <folder> [--notes <copy of the index>] [--reference <reference.db>]
+
+- `--out` must be a new or empty folder.
+- `--notes` gives textbook words the spelling your notes use. It must be a copy
+  of the app's index; a file under `Library/Application Support` is refused.
+- `--reference` is the dictionary file, `dict-data/reference.db` if not given
+  (see [Build the data](#build-the-data)).
+
+The tool reads each lesson file back with the app's own parser. If anything is
+unsettled or would be read differently, it lists the problems and writes
+nothing. Otherwise it writes the files and `report.json`. Check them, then copy
+the `minna` folder into the vault by hand.
+
 ## The window
 
 A three-pane Mac window: sidebar | list | detail, with a toolbar on top.
