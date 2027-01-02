@@ -65,7 +65,6 @@ export function Occurrence({
             <button
               type="button"
               className="occ-open occ-song"
-              aria-label="Open this song"
               title="Open this song"
               onClick={song.onOpen}
             >
