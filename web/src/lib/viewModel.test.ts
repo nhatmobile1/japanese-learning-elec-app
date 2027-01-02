@@ -102,6 +102,24 @@ test('distinctTextbook still folds two lines of one label whose meaning is the s
     entry({ id: 2, source_type: 'genki', source_ref: 'Genki L7', gloss: '◎ rain *n.*' }),
   ]).map((e) => e.id)).toEqual([1]));
 
+const textbookLine = (id: number, source_ref: string, gloss: string | null = null) =>
+  entry({ id, source_type: source_ref.startsWith('Genki') ? 'genki' : 'minna', source_ref, gloss });
+
+test.each([
+  ['lessons by number, not as text', ['Minna no Nihongo L9', 'Minna no Nihongo L42', 'Minna no Nihongo L10'], [1, 3, 2]],
+  ['within Genki too', ['Genki L8', 'Genki L4'], [2, 1]],
+  ['textbooks stay as first met', ['Genki L8', 'Minna no Nihongo L42', 'Minna no Nihongo L9'], [1, 3, 2]],
+  ['Greetings before the numbered chapters', ['Genki L1', 'Genki G'], [2, 1]],
+])('distinctTextbook orders %s', (_, refs, ids) =>
+  expect(distinctTextbook(refs.map((ref, i) => textbookLine(i + 1, ref))).map((e) => e.id)).toEqual(ids));
+
+test('distinctTextbook keeps the lines of one chapter in the order they came in', () =>
+  expect(distinctTextbook([
+    textbookLine(1, 'Minna no Nihongo L11', 'have [a child]'),
+    textbookLine(2, 'Minna no Nihongo L11', 'stay, be [in Japan]'),
+    textbookLine(3, 'Minna no Nihongo L10', 'be, exist'),
+  ]).map((e) => e.id)).toEqual([3, 1, 2]));
+
 describe('markRuby', () => {
   test('a hit inside one plain segment splits it', () =>
     expect(markRuby([{ base: '同僚と上司も' }], '上司')).toEqual([

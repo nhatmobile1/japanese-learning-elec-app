@@ -79,6 +79,7 @@ try {
   console.log(`${report.changedSpellings.length} changed spellings`);
   if (!args.notes) console.log('spelling not matched to the notes');
   console.log(`written to ${args.out}`);
+  console.log("next: rebuild the app if it predates Minna no Nihongo, copy the minna folder into the vault's vocabulary folder, then restart the app");
 } catch (err) {
   console.error((err as Error).message);
   process.exit(1);

@@ -1,5 +1,5 @@
 /** The text of the note files (design 5.8), and the proof that the app reads each lesson as intended. */
-import { kataToHira } from '../lib/japanese.js';
+import { isKanaOnly, kataToHira } from '../lib/japanese.js';
 import { parseTextbookFile } from '../parser/parseTextbookFile.js';
 import { formatLine, withoutGroups } from './place.js';
 import type { Line } from './types.js';
@@ -86,6 +86,8 @@ export function readBack(content: string, lesson: number, vocabulary: Line[]): s
     const differences = (Object.keys(expected) as (keyof typeof expected)[])
       .filter((key) => entry[key] !== expected[key])
       .map((key) => `${key} is ${JSON.stringify(entry[key])}, not ${JSON.stringify(expected[key])}`);
+    // A kana word's context note goes in front of its term (design 5.6).
+    if (line.reading !== null && isKanaOnly(withoutGroups(line.term))) differences.push('a kana word carries a reading');
     // An indented bullet would be filed under the one before it.
     if (entry.children.length) differences.push('lines are filed under it');
     if (differences.length) problems.push(`Lesson ${lesson}, ${formatLine(line)}: ${differences.join('; ')}`);

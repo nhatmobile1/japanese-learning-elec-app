@@ -53,6 +53,9 @@ keyboard; each says how it was checked. Nothing else has been done by hand yet.
       textbook's words, grouped by chapter.
 - [ ] Find a word that is in both Genki and Minna no Nihongo. Its row shows
       both tags, and its page lists a line for each.
+- [ ] Open a verb that Minna no Nihongo lists twice in one lesson (いる,
+      lesson 11). Both lines show under Textbook. A word in several lessons
+      lists them in lesson order.
 - [ ] Click the sidebar button at the left of the toolbar. The sidebar hides;
       click it again and it comes back.
 - [ ] With the sidebar hidden, look above the list. A row of scope buttons

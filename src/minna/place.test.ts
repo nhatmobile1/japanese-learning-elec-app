@@ -61,13 +61,12 @@ test('the decisions table: left out, a form, lines, a meaning', () => {
 });
 
 test('every unsettled entry and every stray row is reported together', () => {
-  const run = () => placeEntries(
-    [e([7, 6], '借ります', 'かります', 'borrow'), e([9, 1], 'わかります', 'わかります', 'understand'), e([1, 17], null, 'だれ（どなた）', 'who'), e([8, 59], '富士山', 'ふじさん', 'Mt. Fuji')],
-    [{ id: [8, 59], source: '富士', leftOut: 'name' }, { id: [50, 99], source: 'ない', leftOut: 'name' }],
-    dict,
-  );
-  expect(run).toThrow(UnsettledError);
-  try { run(); } catch (err) { expect((err as UnsettledError).problems).toHaveLength(5); }   // two proven forms; no form; irregular shape; source differs; no such entry
+  const entries = [e([7, 6], '借ります', 'かります', 'borrow'), e([9, 1], 'わかります', 'わかります', 'understand'), e([1, 17], null, 'だれ（どなた）', 'who'), e([8, 59], '富士山', 'ふじさん', 'Mt. Fuji')];
+  const rows: Decision[] = [{ id: [8, 59], source: '富士', leftOut: 'name' }, { id: [50, 99], source: 'ない', leftOut: 'name' }];
+  expect(() => placeEntries(entries, rows, dict)).toThrow(UnsettledError);
+  const found = problems(entries, rows);
+  expect(found).toHaveLength(5);   // two proven forms; no form; irregular shape; source differs; no such entry
+  expect(found).toContain('[8, 59] 富士: the source now has 富士山');
 });
 
 describe('rows and shapes', () => {

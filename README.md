@@ -212,8 +212,17 @@ version 1.1.2, and keep it outside this repository. Then:
 
 The tool reads each lesson file back with the app's own parser. If anything is
 unsettled or would be read differently, it lists the problems and writes
-nothing. Otherwise it writes the files and `report.json`. Check them, then copy
-the `minna` folder into the vault by hand.
+nothing. Otherwise it writes the files and `report.json`. Then, in this order:
+
+1. Check the files and the report.
+2. If the installed app was built before Minna no Nihongo was added, rebuild it
+   first (`npm run app:build`). An older build files every Minna no Nihongo word
+   under Quartet I.
+3. Copy the `minna` folder into the vault's `vocabulary` folder, so that it
+   becomes `vocabulary/minna/`. A `minna` folder anywhere else in the vault is
+   not read.
+4. Restart the app once after copying, so the word list is built in its usual
+   order.
 
 ## The window
 

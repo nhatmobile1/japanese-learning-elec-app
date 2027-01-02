@@ -66,6 +66,23 @@ describe('readBack finds', () => {
     expect(problems[0]).toContain('２、３日');
   });
 
+  test('a reading that differs and nothing else: kanji and katakana, the katakana kept', () => {
+    const problems = problemsOf({ term: '紙テープ', reading: 'かみテープ', gloss: 'paper tape' });
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toContain('reading is');
+    expect(problems[0]).not.toContain('term is');
+  });
+
+  test('a kana word with a reading', () => {
+    const problems = problemsOf({ term: 'コピーする', reading: '［書類を～］コピーする', gloss: 'copy [documents]' });
+    expect(problems).toEqual([expect.stringContaining('a kana word carries a reading')]);
+  });
+
+  test.each<Line>([
+    { term: '［電話を～］かける', reading: null, gloss: 'make [a telephone call]' },
+    { term: '吸う', reading: '［たばこを～］すう', gloss: 'smoke [a cigarette]' },
+  ])('no problem with a note in its right place: $term', (line) => expect(problemsOf(line)).toEqual([]));
+
   test('a broken separator', () => {
     const line = { term: 'ナイフ', reading: null, gloss: 'knife - a tool' };
     const content = lessonFile(6, [line], []).replace('ナイフ - knife - a tool', 'ナイフ- knife');

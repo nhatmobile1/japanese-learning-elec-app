@@ -245,18 +245,26 @@ export function foldLessons(term: string, lessons: Entry[]): { folded: boolean; 
   };
 }
 
-/** Textbook lines for a word page: one per label and meaning, so a lesson that lists a word twice with different meanings shows both. */
+/**
+ * Textbook lines for a word page: one per label and meaning, so a lesson that lists a word twice with different meanings shows both.
+ * Textbooks stay in the order first met; within one, lessons go by number, after any chapter without one (Greetings).
+ * Lines of one chapter stay as they came.
+ */
 export function distinctTextbook(occurrences: Entry[]): Entry[] {
   const seen = new Set<string>();
-  const out: Entry[] = [];
+  const books: string[] = [];
+  const out: { e: Entry; book: number; chapter: number }[] = [];
   for (const e of occurrences) {
     if (!isTextbookSource(e.source_type)) continue;
     const key = JSON.stringify([sourceLabel(e.source_ref), cleanGloss(e.gloss).text]);
     if (seen.has(key)) continue;
     seen.add(key);
-    out.push(e);
+    const parsed = parseChapter(e.source_ref);
+    const name = parsed?.book ?? e.source_ref;
+    if (!books.includes(name)) books.push(name);
+    out.push({ e, book: books.indexOf(name), chapter: parsed?.chapter ?? 0 });
   }
-  return out;
+  return out.sort((a, b) => a.book - b.book || a.chapter - b.chapter).map((line) => line.e);
 }
 
 /** Where a word is in the notes: lessons newest first, then other notes, then textbook chapters, each place once. */
