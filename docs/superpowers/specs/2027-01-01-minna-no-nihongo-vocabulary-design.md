@@ -109,7 +109,7 @@ Every one of the 2,193 entries goes to exactly one of these:
 |---|---|---|
 | Not imported | Whole sentences: the entry ends in 。？ or ！ | 111 |
 | The lesson's folded "Left out" section | Names, and words judged outdated or of no use to the owner (5.3) | 125 |
-| The lesson's Vocabulary list | Everything else | 1,957 entries, about 1,990 lines |
+| The lesson's Vocabulary list | Everything else | 1,957 entries, 1,978 lines |
 
 An entry can give two lines (5.6). The tool reports the three counts and fails if they do not
 add up to 2,193.
@@ -162,8 +162,22 @@ they are spelled alike, so:
 2. Otherwise, the app's own matcher is asked which dictionary entry the Minna no Nihongo word
    is. If it names exactly one, and a vocabulary word of the notes is that same one entry with
    the same reading, the line is written with the notes' spelling. A final な is ignored when
-   comparing readings. Of several such words in the notes, the one seen most often is used.
+   comparing readings, but only for a line that carries ［な］: a な-adjective may take the
+   notes' spelling, a noun never becomes a な-form. Of several such words in the notes, the one
+   seen most often is used.
 3. Otherwise the textbook's spelling is kept: the kanji form when the source has one, else kana.
+
+Three limits on rule 2, added after the first run on the real source (section 11):
+
+- A change that would give two lines of one entry the same spelling is dropped. The textbook's
+  second spelling (暖かい、温かい) is the textbook's own.
+- A な-adjective moved to a kana spelling keeps its ［な］ (`たいへん［な］`), and a word with a
+  context note keeps the note (5.6).
+- A decisions row can exempt an entry (`keepSpelling`). One does: 36-1 あいます［事故に～］,
+  whose kanji for this sense is not the notes' 会う.
+
+Six entries are spelled by hand in the decisions table, because the matcher cannot decide them
+and the standard spelling is the one the notes use: 私, 本当, 他の, 二三日, 燃えるゴミ, ゴミ箱.
 
 Where either side is undecided between dictionary entries, nothing is changed. That leaves a few
 duplicates in place of wrong joins (～しか "only" must not become 鹿).
@@ -171,9 +185,9 @@ duplicates in place of wrong joins (～しか "only" must not become 鹿).
 The notes are read from a copy of the index, never from the owner's own file, and the run
 records every spelling it changed.
 
-Measured on a copy of the index from 2026-12-30: of the entries that are not sentences, 1,352
-already match a word of the notes by spelling and 81 more match by this rule. About 520 lines
-will be new words or phrases.
+Measured on a copy of the vault from 2027-01-01 with the finished tool: 89 lines take the notes'
+spelling by this rule, 1,316 words already in the vault gain a Minna no Nihongo line, and 485
+words are new. (The estimate this design was approved with: 81 by this rule, about 520 new.)
 
 ### 5.6 Line format
 
@@ -187,7 +201,7 @@ corrections of 5.7.
 | Kana word | ナイフ | `ナイフ - knife` |
 | Verb | 食べます / たべます | `食べる（たべる） - eat` |
 | Verb with a note | 吸います［たばこを～］ | `吸う（［たばこを～］すう） - smoke [a cigarette]` |
-| Kana verb with a note | かけます［電話を～］ | `かける（［電話を～］かける） - make [a telephone call]` |
+| Kana verb with a note | かけます［電話を～］ | `［電話を～］かける - make [a telephone call]` |
 | な-adjective, kanji | 親切［な］ / しんせつ［な］ | `親切（しんせつ［な］） - helpful, kind, …` |
 | な-adjective, kana | ハンサム［な］ | `ハンサム［な］ - handsome` |
 | Counter or pattern | －歳 / －さい | `～歳（～さい） - － years old` |
@@ -195,6 +209,19 @@ corrections of 5.7.
 
 The textbook's dash in a counter (－) becomes ～ in the Japanese, as the Genki files write it;
 the English keeps the source's dash.
+
+**A kana word never gets a reading.** Its context note sits in front of the word, as the vault
+already writes such words (`［～が］ぬれる`). This design was approved with the line
+`かける（［電話を～］かける）`. On a scratch copy of the vault that line took over twelve of the
+owner's own words: the app shows, as a word's main line, the first line that has both a reading
+and a meaning, a kana word of the notes has no reading, and so する showed "put on [tie]".
+Changed while building (section 11). Words written with kanji are as approved.
+
+**A reading is written in hiragana when the word mixes katakana and kanji, and spelled out when
+the word has digits** (`ノーベル賞（のーべるしょう）`, `１１０番（ひゃくとおばん）`): ten lines,
+set in the decisions table. The app's parser does not read a reading that contains katakana or
+digits (it drops or doubles it), and the read-back below stopped the first run on these ten.
+Quartet's file already writes such words this way.
 
 These are settled line by line in the decisions table, because no rule fits them all (about 45
 entries):
@@ -310,8 +337,10 @@ lesson 6 is `3-06`, lesson 31 is `3-31`.
   with its word count.
 - **The textbook's list:** grouped "Lesson 1" … "Lesson 50", as Genki's is.
 - **The small tag on a list row and a word page:** `Minna 6`, `Minna 31`. The full name with a
-  "+1" does not fit a list row, so the tag alone is shortened; the sidebar and headings keep
-  the full name.
+  "+1" does not fit a list row, so the tag alone is shortened; headings keep the full name.
+  The sidebar was meant to as well, but at its present width (198 px) it has room for 92 px of
+  label and the name needs 114 px, so the sidebar shows "Minna no Ni…". Left as found for the
+  owner to decide (section 11).
 - **A word in two textbooks** shows both tags, and its page lists each lesson line under the
   textbook sources, as a Genki and Quartet word does today.
 - **Two lines of one lesson for one word.** The textbook lists some verbs twice in a lesson with
@@ -331,8 +360,17 @@ place this work shows a Japanese phrase that way.
 - For a word that is in Quartet I and Minna no Nihongo but not in Genki or a lesson note, the
   meaning shown at the top of the list row becomes the Minna no Nihongo one, because the index
   reads `minna-…` folders before `quartet-1`. Each source's own line still shows on the page.
-- New words the matcher cannot decide between dictionary entries appear in the Review list:
-  about 35.
+  Measured: 243 words are in both textbooks; for 50 of them the list row's meaning changes, and
+  two such words show Minna no Nihongo's spelling in place of Quartet's.
+- New words the matcher cannot decide between dictionary entries appear in the Review list.
+  Measured: 9 (the estimate was about 35).
+- Five words that the notes list more often under grammar than under vocabulary gain a
+  vocabulary line and so become vocabulary words, by the app's existing majority rule. Two of
+  them have a Genki line and one a Quartet I line, so Genki counts 1,732 words where it counted
+  1,730, and Quartet I 1,527 where it counted 1,526.
+- 消しゴム shows Minna no Nihongo's reading and meaning as its main line, because the app's parser
+  cannot read the katakana in the reading Genki's file gives it (5.6). A fix to the parser is a
+  separate piece of work and would put Genki's line back.
 - The app treats one spelling as one word, whatever its reading, and drops a leading or trailing
   ～ when comparing. So a counter joins its noun (～本 with 本), and thirteen spellings of this
   textbook cover two readings (何 as なん and なに; 開く as ひらく and あく; 人, 月, 日, 分, 中,
@@ -359,8 +397,11 @@ place this work shows a Japanese phrase that way.
   changed spellings are read through by hand.
 - **A scratch vault** (a copy of the real one with the 51 files added) served on port 3470:
   the unparsed list is the same as without the files; Genki and Quartet I keep their word
-  counts; the new textbook shows its own; a word known to be in Genki and Minna no Nihongo
-  is one word with both sources; no Minna no Nihongo word is under Quartet I.
+  counts, but for the words that change kind (7.5: plus 2 and plus 1); the new textbook shows
+  its own; a word known to be in Genki and Minna no Nihongo is one word with both sources; no
+  Minna no Nihongo word is under Quartet I; no word of the notes that has a meaning of its own
+  from a lesson or from Genki shows a Minna no Nihongo meaning as its main line (7.5 names the
+  one exception).
 - **In a window:** the three textbooks in the sidebar, a lesson list, the tag in a list row at
   the narrowest window, a word page with two sources, in Light and Dark.
 - `npm test`, `npm run typecheck` and `npm run build` clean.
@@ -371,3 +412,24 @@ place this work shows a Japanese phrase that way.
 - File and function names inside `src/minna/`.
 - The wording of the index pages and of the checklist and README lines.
 - How the tool finds proven dictionary forms, provided rule 5.4.1 holds.
+
+## 11. Changed while building
+
+Decided by the builder after this design was approved, each from a run on the real source or on
+a scratch copy of the vault. The sections above are already amended.
+
+1. **A kana word carries its context note on the word and has no reading** (5.6). The approved
+   line replaced the owner's own meaning of twelve everyday kana words in list rows.
+2. **Ten readings are written in hiragana or spelled out** (5.6), because the app's parser does
+   not read a reading with katakana or digits in it.
+3. **Spelling matched to the notes has three limits and six hand-set spellings** (5.5). The
+   first real run doubled six lines, turned one noun into a な-form, dropped ［な］ from one
+   adjective and gave one verb a kanji that is wrong for its sense.
+4. **Two counts move** (7.5, 9): Genki plus 2 and Quartet I plus 1, by the app's existing rule
+   for a word that is both in grammar notes and in vocabulary lists.
+5. **The sidebar cuts the name** to "Minna no Ni…" (7.4). Not changed: widening the sidebar
+   alters every screen and moves the window widths at which the word page gains columns.
+
+Final numbers from the real source (MinnaNoDS 1.1.2): 2,193 entries = 111 not imported + 125
+left out + 1,957 vocabulary entries, in 1,978 lines and 50 lesson files. On the scratch vault:
+1,800 Minna no Nihongo words, 485 of them new; nothing unparsed; no word lost.

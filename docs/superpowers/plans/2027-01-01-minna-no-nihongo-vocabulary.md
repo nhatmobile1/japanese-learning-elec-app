@@ -110,7 +110,7 @@ expect(() => db.prepare(`INSERT INTO entries (raw, kind, source_type, source_ref
 
 and a second test: a fresh database is version 4 and accepts a `minna` row.
 
-`src/indexer.test.ts`, `src/search.test.ts`, `src/app.test.ts`: each builds a temporary vault of three files (do not touch `tests/fixture.ts`): `vocabulary/genki/genki-l08.md` (Genki 3rd Edition, L8: `雨（あめ） - rain`, `食べる（たべる） - to eat`), `vocabulary/minna/minna-l06.md` (Minna no Nihongo, L6: `食べる（たべる） - eat`, `ナイフ - knife`), `vocabulary/minna/minna-l31.md` (Minna no Nihongo, L31: `続ける（つづける） - continue`), `vocabulary/quartet-1/quartet-l05.md` (QUARTET I, L5: `流れる（ながれる） - to flow`, `続ける（つづける） - to continue`). After `indexVault`:
+`src/indexer.test.ts`, `src/search.test.ts`, `src/app.test.ts`: each builds a temporary vault of four files (do not touch `tests/fixture.ts`; built as one shared helper, `tests/minnaVault.ts`, by a ruling in review): `vocabulary/genki/genki-l08.md` (Genki 3rd Edition, L8: `雨（あめ） - rain`, `食べる（たべる） - to eat`), `vocabulary/minna/minna-l06.md` (Minna no Nihongo, L6: `食べる（たべる） - eat`, `ナイフ - knife`), `vocabulary/minna/minna-l31.md` (Minna no Nihongo, L31: `続ける（つづける） - continue`), `vocabulary/quartet-1/quartet-l05.md` (QUARTET I, L5: `流れる（ながれる） - to flow`, `続ける（つづける） - to continue`). After `indexVault`:
 
 ```ts
 // indexer: chapter_sort of the words table
@@ -408,7 +408,7 @@ export function matchSpelling(line: Line, notes: NoteWord[], seqOf: (line: Line)
 1. `normalizeTerm(line.term)` equals the `normalizeTerm` of some note word's term → unchanged.
 2. `seqOf(line)` is null → unchanged.
 3. Candidates: note words with that same `seq` and the same reading. A side's reading is its `reading` without `［…］` groups, or its term when the term is kana only; compare after `kataToHira`, ignoring one final `な` on either side. A side with no reading is not a candidate. A note word whose term contains `［`, `（` or a space is not a candidate.
-4. No candidate → unchanged. Else take the one with the most `occurrences` (a tie: the smaller term by plain string comparison). The new line has the note word's term, the same gloss, and for its reading: none when the new term is kana only; else the line's own reading (or, when the line had none, its old kana term), keeping a leading `［…］` group, with `な` added at the end when the note word's term ends in `な` and the old term did not (a trailing `［な］` group is then dropped).
+4. No candidate → unchanged. Else take the one with the most `occurrences` (a tie: the smaller term by plain string comparison). The new line has the note word's term, the same gloss, and for its reading: none when the new term is kana only; else the line's own reading (or, when the line had none, its old kana term), keeping a leading `［…］` group, with `な` added at the end when the note word's term ends in `な` and the old term did not (a trailing `［な］` group is then dropped). *Corrected while building:* a final `な` is ignored only for a line that carries `［な］`, and a kana spelling keeps the line's `［な］` and its context note on the term (Tasks 6 and 7 give the rules as built).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -702,8 +702,10 @@ The row for `吸います［たばこを～］` stays `'吸う（［たばこを
 // rule 2: the existing case of 浴びる with a note あびる now expects
 { line: { term: '［シャワーを～］あびる', reading: null, gloss: … }, from: '浴びる' }
 // rule 2, a kana line re-spelled to another kana spelling keeps its note
-matchSpelling({ term: '［電話を～］かける', reading: null, gloss: 'g' }, [{ term: 'カケル', reading: null, occurrences: 1, seq: 50 }], () => 50)
-  → { line: { term: '［電話を～］カケル', reading: null, gloss: 'g' }, from: '［電話を～］かける' }
+// (corrected while building: the case first written here, a note `カケル` for the line `［電話を～］かける`, cannot
+// happen, because step 1 folds katakana and so leaves that line unchanged)
+matchSpelling({ term: '［～が］きれい［な］', reading: null, gloss: 'g' }, [{ term: 'きれいな', reading: null, occurrences: 1, seq: 50 }], () => 50)
+  → { line: { term: '［～が］きれいな', reading: null, gloss: 'g' }, from: '［～が］きれい［な］' }
 // rule 2, both a context note and ［な］
 matchSpelling({ term: '大変', reading: '［～は］たいへん［な］', gloss: 'g' }, [{ term: 'たいへん', reading: null, occurrences: 3, seq: 21 }], () => 21)
   → { line: { term: '［～は］たいへん［な］', reading: null, gloss: 'g' }, from: '大変' }
