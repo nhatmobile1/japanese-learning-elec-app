@@ -62,6 +62,16 @@ test('what cannot be read is reported, not shown', () => {
   ]);
 });
 
+test('a sheet indented the same amount throughout keeps every line; only a deeper bullet is nested', () => {
+  const r = song(['> [!quote]', '>     - あ', '>     - い', '>         - deeper', '>     - う'].join('\n'));
+  expect(r.stanzas).toEqual([[plain('あ'), plain('い'), plain('う')]]);
+  expect(r.unparsed).toEqual([{ line: 4, text: '>         - deeper', reason: 'nested bullet in lyrics' }]);
+  // Each lyrics callout is judged against its own first bullet.
+  const two = song(['> [!quote]', '>     - あ', '', '> [!quote]', '> - い', '>     - deeper'].join('\n'));
+  expect(two.stanzas).toEqual([[plain('あ')], [plain('い')]]);
+  expect(two.unparsed.map((u) => u.line)).toEqual([6]);
+});
+
 test('the words: vocabulary and grammar lines as in a lesson, nested examples included', () => {
   const { entries, unparsed } = song(SONG);
   expect(unparsed).toEqual([]);

@@ -69,13 +69,13 @@ export function parseSong(text: string, fileName: string): ParsedSong {
   const unparsed: UnparsedLine[] = [];
   let callout: Callout | null = null;
   let stanza: SongLine[] | null = null;
-  let hasLyric = false; // in the current callout
+  let lyricIndent: number | null = null; // of the current callout's first lyric bullet
   let lastTop: ParsedEntry | null = null;
 
   const endCallout = (next: Callout | null) => {
     callout = next;
     stanza = null;
-    hasLyric = false;
+    lyricIndent = null;
     lastTop = null;
   };
 
@@ -121,7 +121,8 @@ export function parseSong(text: string, fileName: string): ParsedSong {
     const nested = indent.length > 2;
 
     if (callout === 'lyrics') {
-      if (nested && hasLyric) {
+      // A sheet indented throughout is not nested: only a bullet deeper than its callout's first is.
+      if (nested && lyricIndent !== null && indent.length > lyricIndent) {
         report('nested bullet in lyrics');
         return;
       }
@@ -130,7 +131,7 @@ export function parseSong(text: string, fileName: string): ParsedSong {
         stanzas.push(stanza);
       }
       stanza.push(songLine(typed));
-      hasLyric = true;
+      lyricIndent ??= indent.length;
       return;
     }
 

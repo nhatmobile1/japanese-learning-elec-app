@@ -18,6 +18,10 @@ test('filterSongs: by title, title reading or artist; kana and letter case folde
   expect(f('うたう人')).toEqual(['song-a']); // the artist without its readings
   expect(f('blue sky')).toEqual(['song-b']);
   expect(f('そら')).toEqual(['song-b']);
+  expect(f('あめ の ひ')).toEqual(['song-a']); // spaces in the query
+  expect(f('bluesky')).toEqual(['song-b']); // spaces in the title
+  expect(f('ｱﾒ')).toEqual(['song-a']); // half-width kana
+  expect(f('ＢＬＵＥ')).toEqual(['song-b']); // full-width letters
   expect(f('zzz')).toEqual([]);
 });
 

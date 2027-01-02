@@ -469,6 +469,9 @@ describe('songs', () => {
     indexVault(d, dir);
     store = new SongStore();
     store.load(dir);
+    // Put the earlier file in last, so that only the file tie-break can list it first.
+    store.remove('Songs/rainy-day.md');
+    store.update(dir, 'Songs/rainy-day.md');
     sapp = createApp(d, { vaultPath: dir, songs: store });
   });
   afterAll(() => {
@@ -522,7 +525,7 @@ describe('songs', () => {
     expect(((await (await createApp(d).request(url)).json()) as { songs: unknown }).songs).toEqual([]);
   });
 
-  // The next two change the store and the vault: keep them last.
+  // The next three change the store and the vault: keep them last.
   test('a line whose song has no page names no song (Review Focus 4)', async () => {
     store.remove('Songs/second.md');
     const body = await get<{ songs: { file: string }[] }>('/api/word/' + encodeURIComponent('忘れる'));
@@ -534,5 +537,19 @@ describe('songs', () => {
     reindexFile(d, dir, 'Songs/bad.md');
     const body = await get<{ rows: { file: string; line: number; reason: string }[] }>('/api/unparsed');
     expect(body.rows.filter((r) => r.file === 'Songs/bad.md')).toMatchObject([{ line: 3, reason: 'nested bullet in lyrics' }]);
+  });
+
+  test('GET /api/songs/:slug answers word: null for a line with no term', async () => {
+    fs.writeFileSync(
+      path.join(dir, 'Songs/no-term.md'),
+      '> [!example]\n> - （あめ）- only a reading\n> - 忘れる（わすれる）- to forget\n',
+    );
+    reindexFile(d, dir, 'Songs/no-term.md');
+    store.update(dir, 'Songs/no-term.md');
+    const body = await get<{ words: { raw: string; gloss: string; word: { normTerm: string } | null }[] }>('/api/songs/song-no-term');
+    expect(body.words).toMatchObject([
+      { raw: '（あめ）- only a reading', gloss: 'only a reading', word: null },
+      { raw: '忘れる（わすれる）- to forget', gloss: 'to forget', word: { normTerm: '忘れる' } },
+    ]);
   });
 });

@@ -1404,10 +1404,15 @@ h1.ga-title [lang='ja'] {
 .ga-note-term {
   font-size: 15px;
   line-height: 1.7;
+  color: var(--ink);
+}
+
+/* Only a row that opens a word looks like a link: a song line without a word page is a div. */
+button.ga-note .ga-note-term {
   color: var(--accent);
 }
 
-.ga-note:hover .ga-note-term {
+button.ga-note:hover .ga-note-term {
   text-decoration: underline;
 }
 

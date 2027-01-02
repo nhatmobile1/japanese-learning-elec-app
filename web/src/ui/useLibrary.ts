@@ -260,7 +260,8 @@ export function useLibrary(): Library {
     if (inReview) loadReviewCount();
   }, [inReview, loadReviewCount]);
 
-  // ---- Songs: loaded like the grammar points, on mount and each time the section is entered. ----
+  // ---- Songs: loaded like the grammar points, on mount and each time the section is entered, and when
+  // the window gains focus: with no songs the sidebar has no Songs item to enter the section by. ----
   const inSongs = loc.section === 'songs';
   const [songs, setSongs] = useState<SongSummary[] | null>(null);
   const [songsError, setSongsError] = useState<string | null>(null);
@@ -275,7 +276,11 @@ export function useLibrary(): Library {
       () => setSongsError(LOAD_ERROR),
     );
   }, [latestSongs]);
-  useEffect(loadSongs, [loadSongs]);
+  useEffect(() => {
+    loadSongs();
+    window.addEventListener('focus', loadSongs);
+    return () => window.removeEventListener('focus', loadSongs);
+  }, [loadSongs]);
   useEffect(() => {
     if (inSongs) loadSongs();
   }, [inSongs, loadSongs]);

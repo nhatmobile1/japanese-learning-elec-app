@@ -71,8 +71,8 @@ other word in their notes.
    type. The sheet keeps its text untouched because it never passes through the word index.
 2. **Everything in the index.** Each sung line becomes a sentence entry of a song source and the
    page is drawn from the index. The lines would then appear in Sentences, in search and as
-   mentions, which sounds useful, but a sung line is spelled for singing (`どう　して`,
-   `止まーあって`), so most of those matches would fail or mislead, and stanza breaks and exact
+   mentions, which sounds useful, but a sung line is spelled for singing (`ふーうって`,
+   `わすーれた`), so most of those matches would fail or mislead, and stanza breaks and exact
    spacing would need new columns. More change for a worse result.
 3. **A page only, nothing indexed.** No change to the index, but a word that is only in a song
    would have no word page and no dictionary details, and a word page could not name the song.

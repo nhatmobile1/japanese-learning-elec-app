@@ -61,9 +61,12 @@ describe('SongStore', () => {
 
   it('sorts the list by title, then by file', () => {
     write('songs/b.md', '# さくら\n');
-    write('songs/a.md', '# あめ\n');
     write('songs/c.md', '# あめ\n');
-    const titled = loaded().list().filter((s) => ['さくら', 'あめ'].includes(s.title));
+    const store = loaded();
+    // Added after the load, so that only the file tie-break can put it before c.md.
+    write('songs/a.md', '# あめ\n');
+    store.update(vault, 'songs/a.md');
+    const titled = store.list().filter((s) => ['さくら', 'あめ'].includes(s.title));
     expect(titled.map((s) => s.file)).toEqual(['songs/a.md', 'songs/c.md', 'songs/b.md']);
   });
 
