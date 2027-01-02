@@ -9,7 +9,7 @@ export interface VocabLineParts {
 // A gloss separator is a dash that follows either a closing full-width paren
 // (）- gloss) or whitespace ( - gloss), and is itself followed by whitespace.
 // Hyphens inside words (uh-uh) never match because they lack surrounding space.
-const SEP_RE = /）[-–—][\s　]|[\s　][-–—][\s　]/;
+export const SEP_RE = /）[-–—][\s　]|[\s　][-–—][\s　]/;
 
 export function parseVocabLine(text: string): VocabLineParts {
   const cleaned = text.replace(/\*/g, '').replace(/ /g, ' ').trim();
