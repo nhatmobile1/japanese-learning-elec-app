@@ -3,7 +3,7 @@ import { cleanGloss } from '../lib/content';
 import { splitConjugationLines, splitFormulaLines } from '../lib/formula';
 import { parseFurigana } from '../lib/furigana';
 import { visibleBlocks } from '../lib/grammarBlocks';
-import type { WordRef } from '../lib/viewModel';
+import { wordRef } from '../lib/viewModel';
 import type { GrammarContentBlock, GrammarDetailResponse } from '../types';
 import { Inline, NoteBlocks } from './NoteBlocks';
 import { JapaneseRuns, Ruby } from './Ruby';
@@ -98,18 +98,6 @@ function Block({ b }: { b: GrammarContentBlock }): JSX.Element {
   }
 }
 
-function noteRef(n: GrammarDetailResponse['lessonNotes'][number]): WordRef {
-  return {
-    normTerm: n.normTerm,
-    term: n.term,
-    reading: n.reading,
-    gloss: n.gloss,
-    kind: n.kind,
-    sources: n.sources,
-    lessonCount: n.lessonCount,
-  };
-}
-
 /** Detail pane for a grammar-guide point (design §7.4). The parent keys it by open item. */
 export default function GrammarArticle({ lib }: { lib: Library }): JSX.Element {
   const { open, point: data, error } = lib.detail;
@@ -196,7 +184,7 @@ export default function GrammarArticle({ lib }: { lib: Library }): JSX.Element {
                   <button
                     type="button"
                     className="ga-note"
-                    onClick={() => lib.dispatch({ type: 'link', open: { type: 'word', word: noteRef(n) } })}
+                    onClick={() => lib.dispatch({ type: 'link', open: { type: 'word', word: wordRef(n) } })}
                   >
                     <span className="ga-note-term">
                       <Ruby text={n.term} />

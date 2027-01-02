@@ -20,6 +20,19 @@ export interface WordRef {
   sources: { sourceType: string; sourceRef: string }[];
   lessonCount: number;
 }
+/** The reference a word page opens from: only these fields of `w`, whatever else it carries. */
+export function wordRef(w: WordRef): WordRef {
+  return {
+    normTerm: w.normTerm,
+    term: w.term,
+    reading: w.reading,
+    gloss: w.gloss,
+    kind: w.kind,
+    sources: w.sources,
+    lessonCount: w.lessonCount,
+  };
+}
+
 export type OpenItem =
   | { type: 'word'; word: WordRef }
   | { type: 'grammar-point'; slug: string; anchor?: ChartAnchor }
@@ -80,18 +93,7 @@ export function wordRow(r: SearchResultWord): ListRow {
   const open: OpenItem =
     (r.kind === 'grammar-point' || r.kind === 'chart-row') && r.slug
       ? { type: 'grammar-point', slug: r.slug, ...(r.anchor && { anchor: r.anchor }) }
-      : {
-          type: 'word',
-          word: {
-            normTerm: r.normTerm,
-            term: r.term,
-            reading: r.reading,
-            gloss: r.gloss,
-            kind: r.kind,
-            sources: r.sources,
-            lessonCount: r.lessonCount,
-          },
-        };
+      : { type: 'word', word: wordRef(r) };
   const tags = textbookTags(r.sources);
   const hw = headword(r.term, r.reading, LONG_TERM);
   return {

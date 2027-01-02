@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { Entry, GrammarPointSummary, SearchResultWord, SongSummary, WordResponse } from '../types';
 import {
   defaultOpen, distinctTextbook, foldLessons, grammarRow, groupByChapter, groupByMonth, groupSearch, itemLinks,
-  markRuby, notePlaces, occurrenceRef, openKey, sentenceRow, songRow, sourceFile, wordRow,
+  markRuby, notePlaces, occurrenceRef, openKey, sentenceRow, songRow, sourceFile, wordRef, wordRow,
 } from './viewModel';
 import { parseFurigana } from './furigana';
 
@@ -12,6 +12,13 @@ function word(p: Partial<SearchResultWord> = {}): SearchResultWord {
 function entry(p: Partial<Entry> = {}): Entry {
   return { id: 1, term: null, reading: null, gloss: null, raw: '', kind: 'sentence', source_type: 'lesson', source_ref: '2026-12-14', section: null, file: 'f.md', line: 1, norm_term: null, ...p };
 }
+
+test('wordRef keeps the fields a word page opens from and drops the rest', () => {
+  const sources = [{ sourceType: 'lesson', sourceRef: '2026-12-14' }];
+  expect(wordRef(word({ term: '母', normTerm: '母', reading: 'はは', gloss: 'mother', lessonCount: 2, sources }))).toStrictEqual({
+    normTerm: '母', term: '母', reading: 'はは', gloss: 'mother', kind: 'vocab', sources, lessonCount: 2,
+  });
+});
 
 test('wordRow: cleaned gloss, first tag with +N, lessons meta', () => {
   const r = wordRow(word({ term: '母', normTerm: '母', reading: 'はは', gloss: '(my) mother n. ◎', lessonCount: 3,

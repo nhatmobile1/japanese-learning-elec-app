@@ -1,22 +1,10 @@
 import type { JSX } from 'react';
 import { cleanGloss, splitLine } from '../lib/content';
-import type { WordRef } from '../lib/viewModel';
-import type { SearchResultWord, SongWordLine } from '../types';
+import { wordRef } from '../lib/viewModel';
+import type { SongWordLine } from '../types';
 import { setPref, usePrefs } from './appearance';
 import { JapaneseRuns, MixedRuby, Ruby } from './Ruby';
 import type { Library } from './useLibrary';
-
-function wordRef(w: SearchResultWord): WordRef {
-  return {
-    normTerm: w.normTerm,
-    term: w.term,
-    reading: w.reading,
-    gloss: w.gloss,
-    kind: w.kind,
-    sources: w.sources,
-    lessonCount: w.lessonCount,
-  };
-}
 
 /** One word of the song, as written there. It is a button only when it has a word page to open. */
 function WordRow({ line, lib }: { line: SongWordLine; lib: Library }): JSX.Element {

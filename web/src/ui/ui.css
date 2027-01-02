@@ -37,6 +37,9 @@
 /* Text size scales list and detail content, never the chrome. */
 :root[data-size='small'] :is(.list, .detail-in) { zoom: 0.92; }
 :root[data-size='large'] :is(.list, .detail-in) { zoom: 1.13; }
+/* The same factors, inherited, for a length that has to undo the zoom (viewport units are not scaled). */
+:root[data-size='small'] .detail-in { --zoom: 0.92; }
+:root[data-size='large'] .detail-in { --zoom: 1.13; }
 
 *,
 *::before,
@@ -1626,6 +1629,8 @@ h4.ga-h.sub {
   .sg-cols[data-words='true'] {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 760px));
+    /* A word list taller than the sheet adds its height to the sheet's row, never the header's. */
+    grid-template-rows: auto 1fr;
     column-gap: 56px;
     align-items: start;
     max-width: none;
@@ -1636,8 +1641,10 @@ h4.ga-h.sub {
   .sg-cols[data-words='true'] > .sg-words {
     grid-column: 2; grid-row: 1 / span 2;
     position: sticky; top: 30px;
-    max-height: calc(100vh - 110px); overflow-y: auto;
-    margin-top: 0;
+    /* Drawn, this ends 28px × zoom above the pane's foot: 52px toolbar, 30px × zoom sticky top. */
+    max-height: calc((100vh - 52px) / var(--zoom, 1) - 58px); overflow-y: auto;
+    /* Room inside the scroller for a word row's focus ring (3px at 1px), without moving the text. */
+    margin: 0 -4px; padding: 0 4px 4px; scroll-padding-block: 4px;
   }
 }
 
