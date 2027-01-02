@@ -51,6 +51,8 @@ test('groupByChapter inside a textbook uses that textbook’s lowest chapter', (
 test('groupByChapter without a textbook groups consecutive rows by first tag', () =>
   expect(groupByChapter([word({ sources: [{ sourceType: 'genki', sourceRef: 'Genki L1' }] }), word({ sources: [] })], null).map((g) => g.title))
     .toEqual(['Genki 1', 'Not in a textbook']));
+test('a Minna no Nihongo word is grouped by lesson in its textbook list', () =>
+  expect(groupByChapter([word({ sources: [{ sourceType: 'minna', sourceRef: 'Minna no Nihongo L31' }] })], 'Minna no Nihongo').map((g) => g.title)).toEqual(['Lesson 31']));
 test('groupByMonth', () =>
   expect(groupByMonth([entry({ source_ref: '2026-12-14' }), entry({ source_ref: '2026-12-01' }), entry({ source_ref: '2026-11-30' })]).map((g) => [g.title, g.rows.length]))
     .toEqual([['December 2026', 2], ['November 2026', 1]]));
@@ -78,13 +80,27 @@ test('sourceFile prefers the most recent lesson, then a textbook file', () => {
   expect(sourceFile([])).toBeNull();
 });
 
-test('distinctTextbook keeps only genki and quartet occurrences', () =>
+test('distinctTextbook keeps only textbook occurrences', () =>
   expect(distinctTextbook([
     entry({ id: 1, source_type: 'lesson', source_ref: '2026-12-14' }),
     entry({ id: 2, source_type: 'grammar-note', source_ref: 'transitive-intransitive-verbs' }),
     entry({ id: 3, source_type: 'quartet', source_ref: 'Quartet I L4' }),
     entry({ id: 4, source_type: 'genki', source_ref: 'Genki L07' }),
-  ]).map((e) => e.id)).toEqual([3, 4]));
+    entry({ id: 5, source_type: 'minna', source_ref: 'Minna no Nihongo L6' }),
+  ]).map((e) => e.id)).toEqual([3, 4, 5]));
+
+test('distinctTextbook shows a second line of one lesson when its meaning differs', () =>
+  expect(distinctTextbook([
+    entry({ id: 1, source_type: 'minna', source_ref: 'Minna no Nihongo L11', gloss: 'have [a child]' }),
+    entry({ id: 2, source_type: 'minna', source_ref: 'Minna no Nihongo L11', gloss: 'stay, be [in Japan]' }),
+    entry({ id: 3, source_type: 'minna', source_ref: 'Minna no Nihongo L11', gloss: 'have [a child]' }),
+  ]).map((e) => e.id)).toEqual([1, 2]));
+
+test('distinctTextbook still folds two lines of one label whose meaning is the same once cleaned', () =>
+  expect(distinctTextbook([
+    entry({ id: 1, source_type: 'genki', source_ref: 'Genki L07', gloss: 'rain *n.*' }),
+    entry({ id: 2, source_type: 'genki', source_ref: 'Genki L7', gloss: '◎ rain *n.*' }),
+  ]).map((e) => e.id)).toEqual([1]));
 
 describe('markRuby', () => {
   test('a hit inside one plain segment splits it', () =>

@@ -49,8 +49,10 @@ keyboard; each says how it was checked. Nothing else has been done by hand yet.
       *Checked: DOM read over DevTools — all seven counts filled in.*
 - [ ] Click each sidebar item in turn. The toolbar title and the list change
       to that section, and the item shows as selected.
-- [ ] Click Genki, then Quartet I. Each lists only that textbook's words,
-      grouped by chapter.
+- [ ] Click Genki, then Quartet I, then Minna no Nihongo. Each lists only that
+      textbook's words, grouped by chapter.
+- [ ] Find a word that is in both Genki and Minna no Nihongo. Its row shows
+      both tags, and its page lists a line for each.
 - [ ] Click the sidebar button at the left of the toolbar. The sidebar hides;
       click it again and it comes back.
 - [ ] With the sidebar hidden, look above the list. A row of scope buttons

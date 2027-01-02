@@ -1,6 +1,6 @@
 # Japanese Learning (macOS app)
 
-One desktop app for 2+ years of italki lesson notes, Genki/Quartet vocabulary
+One desktop app for 2+ years of italki lesson notes, Genki/Quartet/Minna no Nihongo vocabulary
 (indexed read-only from the Obsidian vault), and the full grammar reference
 (129 Tofugu points + 44 points from my own lessons, kept in `grammar-data/`).
 
@@ -197,7 +197,7 @@ shows "Couldn't save your choice."
 
 A three-pane Mac window: sidebar | list | detail, with a toolbar on top.
 The sidebar picks a section — All · Vocabulary · Grammar notes · Sentences,
-one entry per textbook (Genki, Quartet I), and the Grammar guide (your vault
+one entry per textbook (Genki, Quartet I, Minna no Nihongo), and the Grammar guide (your vault
 notes, Tofugu and custom points; the last two can be filtered by JLPT level or
 Lessons). The search box searches inside the current section and finds kanji,
 kana and English. The toolbar has hide/show sidebar, Back/Forward, and Look up

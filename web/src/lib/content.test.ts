@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import { OWN_POS_CODES } from '../../../src/dict/match';
-import { cleanGloss, formatDate, formatMonth, isIsoDate, POS_LABELS, sourceLabel, splitLine, textbookTags } from './content';
+import { cleanGloss, formatDate, formatMonth, isIsoDate, isTextbookSource, POS_LABELS, sourceLabel, splitLine, textbookTags } from './content';
 
 describe('cleanGloss', () => {
   test.each([
@@ -30,17 +30,24 @@ describe('source labels', () => {
   test.each([
     ['Genki L07', 'Genki 7'], ['Genki L7', 'Genki 7'], ['Quartet I L10', 'Quartet I 10'],
     ['Genki G', 'Genki Greetings'], ['2024-05-06', '2024-05-06'],
+    ['Minna no Nihongo L6', 'Minna 6'], ['Minna no Nihongo L06', 'Minna 6'], ['Minna no Nihongo L31', 'Minna 31'],
   ])('%s → %s', (ref, label) => expect(sourceLabel(ref)).toBe(label));
   test('textbookTags drops lessons and de-duplicates by label, keeping order', () =>
     expect(textbookTags([
       { sourceType: 'genki', sourceRef: 'Genki L07' }, { sourceType: 'lesson', sourceRef: '2024-05-06' },
       { sourceType: 'genki', sourceRef: 'Genki L7' }, { sourceType: 'quartet', sourceRef: 'Quartet I L4' },
     ])).toEqual(['Genki 7', 'Quartet I 4']));
-  test('textbookTags keeps only genki and quartet sources (a grammar-note is not a textbook)', () =>
+  test('textbookTags keeps only textbook sources (a grammar-note is not a textbook)', () =>
     expect(textbookTags([
       { sourceType: 'grammar-note', sourceRef: 'transitive-intransitive-verbs' },
       { sourceType: 'quartet', sourceRef: 'Quartet I L4' },
     ])).toEqual(['Quartet I 4']));
+  test('minna is a textbook source', () => {
+    expect(isTextbookSource('minna')).toBe(true);
+    expect(isTextbookSource('lesson')).toBe(false);
+    expect(textbookTags([{ sourceType: 'genki', sourceRef: 'Genki L8' }, { sourceType: 'minna', sourceRef: 'Minna no Nihongo L6' }, { sourceType: 'lesson', sourceRef: '2026-06-01' }]))
+      .toEqual(['Genki 8', 'Minna 6']);
+  });
 });
 
 describe('splitLine', () => {

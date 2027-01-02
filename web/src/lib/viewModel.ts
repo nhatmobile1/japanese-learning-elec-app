@@ -245,14 +245,15 @@ export function foldLessons(term: string, lessons: Entry[]): { folded: boolean; 
   };
 }
 
+/** Textbook lines for a word page: one per label and meaning, so a lesson that lists a word twice with different meanings shows both. */
 export function distinctTextbook(occurrences: Entry[]): Entry[] {
   const seen = new Set<string>();
   const out: Entry[] = [];
   for (const e of occurrences) {
     if (!isTextbookSource(e.source_type)) continue;
-    const label = sourceLabel(e.source_ref);
-    if (seen.has(label)) continue;
-    seen.add(label);
+    const key = JSON.stringify([sourceLabel(e.source_ref), cleanGloss(e.gloss).text]);
+    if (seen.has(key)) continue;
+    seen.add(key);
     out.push(e);
   }
   return out;

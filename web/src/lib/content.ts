@@ -48,16 +48,17 @@ export function cleanGloss(gloss: string | null | undefined): CleanGloss {
   return { text, pos };
 }
 
-/** "Genki L07" → "Genki 7"; "Genki G" → "Genki Greetings"; anything else unchanged. */
+/** "Genki L07" → "Genki 7"; "Genki G" → "Genki Greetings"; "Minna no Nihongo L6" → "Minna 6"; anything else unchanged. */
 export function sourceLabel(sourceRef: string): string {
   const m = /^(.*\S)\s+(?:L0*(\d+)|(G))$/.exec(sourceRef);
   if (!m) return sourceRef;
-  return `${m[1]} ${m[2] ?? 'Greetings'}`;
+  const book = m[1] === 'Minna no Nihongo' ? 'Minna' : m[1];
+  return `${book} ${m[2] ?? 'Greetings'}`;
 }
 
 /** Only these source types are textbook chapters; 'lesson' and 'grammar-note' are the owner's notes. */
 export function isTextbookSource(sourceType: string): boolean {
-  return sourceType === 'genki' || sourceType === 'quartet';
+  return sourceType === 'genki' || sourceType === 'quartet' || sourceType === 'minna';
 }
 
 /** Textbook labels for a word's sources: non-textbook sources dropped, de-duplicated, order kept. */
