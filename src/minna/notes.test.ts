@@ -108,6 +108,31 @@ describe('matchSpelling', () => {
       .toEqual({ term: 'りんご', reading: null, gloss: 'g' });
   });
 
+  test('leaves a word the matcher cannot decide, even beside an undecided note word read the same', () => {
+    const line = { term: '易しい', reading: 'やさしい', gloss: 'g' };
+    const undecided: NoteWord = { term: 'やさしい', reading: null, occurrences: 1, seq: null };
+    expect(matchSpelling(line, [undecided], () => null)).toEqual({ line, from: null });
+  });
+
+  test.each([
+    ['a kanji spelling ending in な', word('綺麗な', 'きれいな'), '綺麗な', 'きれいな'],
+    ['a kanji spelling without な', word('綺麗', 'きれい'), '綺麗', 'きれい［な］'],
+    ['a kana spelling', word('きれいな', null), 'きれいな', null],
+  ])('reads a kana term without its ［…］ group: %s', (_why, note, term, reading) => {
+    expect(matchSpelling({ term: 'きれい［な］', reading: null, gloss: 'g' }, [note], () => 1))
+      .toEqual({ line: { term, reading, gloss: 'g' }, from: 'きれい［な］' });
+  });
+
+  test('the ［…］ group alone does not make a new spelling', () => {
+    const line = { term: 'きれい［な］', reading: null, gloss: 'g' };
+    expect(one(line, word('きれい', null))).toEqual(line);
+  });
+
+  test('keeps a leading ［…］ group for a kana spelling', () => {
+    expect(one({ term: '浴びる', reading: '［シャワーを～］あびる', gloss: 'g' }, word('あびる', null)))
+      .toEqual({ term: 'あびる', reading: '［シャワーを～］あびる', gloss: 'g' });
+  });
+
   test.each(['私［x］', '私（わたし）', '私 たち'])('does not take the spelling %s', (term) => {
     const line = { term: 'わたし', reading: null, gloss: 'g' };
     expect(one(line, word(term, 'わたし'))).toEqual(line);

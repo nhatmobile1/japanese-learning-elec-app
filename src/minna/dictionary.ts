@@ -4,6 +4,7 @@ import { matchWord } from '../dict/match.js';
 import type { Reference } from '../dict/reference.js';
 import type { DictEntry } from '../dict/types.js';
 import { hasKanji } from '../lib/japanese.js';
+import { withoutGroups } from './place.js';
 import type { Dictionary, Line } from './types.js';
 
 /** The kana a ます stem ends in, and the one the five-step verb of that stem ends in. */
@@ -64,7 +65,7 @@ export function referenceDictionary(ref: Reference): Dictionary {
 
 /** The one dictionary entry the app's matcher picks for a line by itself (outcome 'auto'); `ambiguous` when it cannot decide. */
 export function matchOf(ref: Reference, line: Line): { seq: number | null; ambiguous: boolean } {
-  const reading = line.reading?.replace(/［[^］]*］/g, '') || null;
+  const reading = withoutGroups(line.reading ?? '') || null;
   const { outcome, entry } = matchWord(ref, { term: line.term, reading, gloss: line.gloss });
   return { seq: outcome === 'auto' ? entry!.seq : null, ambiguous: outcome === 'ambiguous' };
 }

@@ -14,7 +14,8 @@ const SENTENCE_END = /[。？！]$/;
 const GROUP = /［[^］]*］/g;
 
 const label = (id: [number, number], japanese: string) => `[${id.join(', ')}] ${japanese}`;
-const withoutGroups = (text: string) => text.replace(GROUP, '');
+/** The text without its ［…］ groups. */
+export const withoutGroups = (text: string) => text.replace(GROUP, '');
 /** Spaces go, and the textbook's dash in a counter becomes the ～ of the notes. */
 const tidy = (text: string) => text.replace(/[ \u3000]/g, '').replace(/－/g, '～');
 

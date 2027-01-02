@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { Reference } from '../dict/reference.js';
 import { isKanaOnly, kataToHira, normalizeTerm } from '../lib/japanese.js';
 import { matchOf } from './dictionary.js';
+import { withoutGroups } from './place.js';
 import type { Line } from './types.js';
 
 export interface NoteWord { term: string; reading: string | null; occurrences: number; seq: number | null }
@@ -25,13 +26,18 @@ export function loadNoteWords(indexFile: string, ref: Reference): NoteWord[] {
 
 /** The kana a word is read as, for comparing two spellings; null when the notes do not say. */
 function spokenAs({ term, reading }: { term: string; reading: string | null }): string | null {
-  const kana = reading?.replace(/［[^］]*］/g, '') || (isKanaOnly(term) ? term : null);
+  const bare = withoutGroups(term);
+  const kana = withoutGroups(reading ?? '') || (isKanaOnly(bare) ? bare : '');
   return kana ? kataToHira(kana).replace(/な$/, '') : null;
 }
 
 /** The reading of `line` once it is written `term`. */
 function readingFor(line: Line, term: string): string | null {
-  if (isKanaOnly(term)) return null;
+  if (isKanaOnly(term)) {
+    // A kana verb keeps its group the way the textbook lines write it: かける（［電話を～］かける）.
+    const group = /^［[^］]*］/.exec(line.reading ?? '')?.[0];
+    return group ? `${group}${term}` : null;
+  }
   const reading = line.reading ?? line.term;
   if (!term.endsWith('な') || line.term.endsWith('な')) return reading;
   return `${reading.replace(/［な］$/, '')}な`;
