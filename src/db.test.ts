@@ -28,6 +28,9 @@ const V3_ENTRIES = `
     );
 `;
 
+/** The same table as schema version 4 created it: it knows 'minna' but not 'song'. */
+const V4_ENTRIES = V3_ENTRIES.replace("'quartet',", "'quartet','minna',");
+
 let dir: string;
 beforeEach(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-db-'));
@@ -51,7 +54,7 @@ test('a version 3 database has its entries table rebuilt, so it accepts minna', 
 
   const db = openDb(file);
   try {
-    expect(version(db)).toBe(4);
+    expect(version(db)).toBe(5);
     expect((db.prepare('SELECT COUNT(*) AS n FROM entries').get() as { n: number }).n).toBe(0);
     insert(db, 'y', 'minna', 'Minna no Nihongo L6');
     expect(() => insert(db, 'z', 'tobira', 'Tobira L1')).toThrow(/CHECK constraint/);
@@ -60,11 +63,30 @@ test('a version 3 database has its entries table rebuilt, so it accepts minna', 
   }
 });
 
-test('a fresh database is version 4 and accepts a minna row', () => {
+test('a fresh database is version 5 and accepts a minna row', () => {
   const db = openDb(path.join(dir, 'fresh.db'));
   try {
-    expect(version(db)).toBe(4);
+    expect(version(db)).toBe(5);
     expect(() => insert(db, 'y', 'minna', 'Minna no Nihongo L6')).not.toThrow();
+  } finally {
+    db.close();
+  }
+});
+
+test('a version 4 database has its entries table rebuilt, so it accepts song', () => {
+  const file = path.join(dir, 'index.db');
+  const old = new DatabaseSync(file);
+  old.exec(V4_ENTRIES);
+  insert(old, 'x', 'minna', 'Minna no Nihongo L6');
+  old.exec('PRAGMA user_version = 4');
+  old.close();
+
+  const db = openDb(file);
+  try {
+    expect(version(db)).toBe(5);
+    expect((db.prepare('SELECT COUNT(*) AS n FROM entries').get() as { n: number }).n).toBe(0);
+    insert(db, 'y', 'song', '雨の日');
+    expect(() => insert(db, 'z', 'tobira', 'Tobira L1')).toThrow(/CHECK constraint/);
   } finally {
     db.close();
   }

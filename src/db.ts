@@ -3,7 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 // The index is a rebuild artifact: on an older version, tables are dropped and reindexed at startup.
 // v3: added grammar_points.
 // v4: entries accepts the source type 'minna' (its check constraint changed, so the table is rebuilt).
-const SCHEMA_VERSION = 4;
+// v5: entries accepts the source type 'song'.
+const SCHEMA_VERSION = 5;
 
 export function openDb(dbPath: string): DatabaseSync {
   const db = new DatabaseSync(dbPath);
@@ -39,7 +40,7 @@ export function createSchema(db: DatabaseSync): void {
       gloss TEXT,
       raw TEXT NOT NULL,
       kind TEXT NOT NULL CHECK (kind IN ('vocab','grammar','sentence')),
-      source_type TEXT NOT NULL CHECK (source_type IN ('lesson','genki','quartet','minna','grammar-note')),
+      source_type TEXT NOT NULL CHECK (source_type IN ('lesson','genki','quartet','minna','grammar-note','song')),
       source_ref TEXT NOT NULL,
       section TEXT,
       file TEXT NOT NULL,

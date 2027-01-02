@@ -7,9 +7,10 @@ import { chapterOf, TEXTBOOK_SOURCE_TYPES } from './lib/textbook.js';
 import { parseGrammarNote } from './parser/parseGrammarNote.js';
 import { parseLessonFile } from './parser/parseLessonFile.js';
 import { parseTextbookFile } from './parser/parseTextbookFile.js';
+import { parseSong } from './songs/parseSong.js';
 import type { ParsedEntry, ParseResult } from './parser/types.js';
 
-type Route = 'lesson' | 'textbook' | 'grammar';
+export type Route = 'lesson' | 'textbook' | 'grammar' | 'song';
 
 export function routeFile(relPath: string): Route | null {
   // Case-insensitive: Obsidian vault folders get renamed (Lessons → lessons).
@@ -17,6 +18,7 @@ export function routeFile(relPath: string): Route | null {
   if (/^lessons\/\d{4}\/\d{4}-\d{2}\.md$/.test(rel)) return 'lesson';
   if (rel.startsWith('vocabulary/') && rel.endsWith('.md')) return 'textbook';
   if (rel.startsWith('grammar/') && rel.endsWith('.md')) return 'grammar';
+  if (/^songs\/[^/]+\.md$/.test(rel)) return 'song';
   return null;
 }
 
@@ -49,6 +51,7 @@ export function listVaultFiles(vaultPath: string): string[] {
 function parseByRoute(route: Route, content: string, relPath: string): ParseResult {
   if (route === 'lesson') return parseLessonFile(content);
   if (route === 'textbook') return parseTextbookFile(content);
+  if (route === 'song') return parseSong(content, path.basename(relPath));
   return parseGrammarNote(content, path.basename(relPath));
 }
 
@@ -147,8 +150,11 @@ export function rebuildWords(db: DatabaseSync): void {
   `);
 
   for (const [normTerm, group] of groups) {
+    // A song spells and glosses as sung: its lines describe a word only when no other note has it.
+    const notSung = group.filter((r) => r.source_type !== 'song');
+    const basis = notSung.length ? notSung : group;
     const display =
-      group.find((r) => r.reading && r.gloss) ?? group.find((r) => r.gloss) ?? group[0];
+      basis.find((r) => r.reading && r.gloss) ?? basis.find((r) => r.gloss) ?? basis[0];
     const seen = new Set<string>();
     const sources: { sourceType: string; sourceRef: string }[] = [];
     for (const r of group) {
@@ -158,17 +164,18 @@ export function rebuildWords(db: DatabaseSync): void {
         sources.push({ sourceType: r.source_type, sourceRef: r.source_ref });
       }
     }
-    // Textbooks first, then lessons newest-first.
+    // Textbooks first, then lessons newest-first, then songs.
+    const rank = (type: string) => (type === 'song' ? 2 : type === 'lesson' ? 1 : 0);
     sources.sort((a, b) =>
       a.sourceType === 'lesson' && b.sourceType === 'lesson'
         ? b.sourceRef.localeCompare(a.sourceRef)
-        : (a.sourceType === 'lesson' ? 1 : 0) - (b.sourceType === 'lesson' ? 1 : 0),
+        : rank(a.sourceType) - rank(b.sourceType),
     );
     const lessonRefs = [...new Set(group.filter((r) => r.source_type === 'lesson').map((r) => r.source_ref))].sort();
 
-    const vocabCount = group.filter((r) => r.kind === 'vocab').length;
-    const kind = vocabCount * 2 >= group.length ? 'vocab' : 'grammar';
-    const anyReading = group.find((r) => r.reading)?.reading ?? null;
+    const vocabCount = basis.filter((r) => r.kind === 'vocab').length;
+    const kind = vocabCount * 2 >= basis.length ? 'vocab' : 'grammar';
+    const anyReading = (basis.find((r) => r.reading) ?? group.find((r) => r.reading))?.reading ?? null;
     const readingSort = anyReading ?? (isKanaOnly(normTerm) ? normTerm : null);
 
     ins.run(

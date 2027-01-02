@@ -7,6 +7,7 @@ import { openDb } from './db.js';
 import { indexVault, reindexFile, removeFile, routeFile } from './indexer.js';
 import { makeFixtureVault } from '../tests/fixture.js';
 import { makeMinnaVault } from '../tests/minnaVault.js';
+import { makeSongVault, SONG_FILE, SONG_TITLE } from '../tests/songVault.js';
 
 let vault: string;
 let db: DatabaseSync;
@@ -168,5 +169,100 @@ describe('Minna no Nihongo', () => {
     // The first textbook source in file order wins: minna/ is read before quartet-1/.
     expect(sortOf('続ける')).toBe('3-31');
     expect(sortOf('流れる')).toBe('2-05');
+  });
+});
+
+describe('songs', () => {
+  let dir: string;
+  let d: DatabaseSync;
+  beforeAll(() => {
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-song-'));
+    makeFixtureVault(dir);
+    makeSongVault(dir);
+    d = openDb(':memory:');
+    indexVault(d, dir);
+  });
+  afterAll(() => {
+    d.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  });
+
+  const count = (sql: string) => (d.prepare(sql).get() as { n: number }).n;
+  const word = (t: string) => d.prepare('SELECT * FROM words WHERE norm_term = ?').get(t) as Record<string, unknown> | undefined;
+  const sources = (t: string) => JSON.parse(word(t)!.sources as string) as { sourceType: string; sourceRef: string }[];
+
+  test('routeFile: a .md file directly in songs/, in any letter case', () => {
+    expect(routeFile('songs/rainy-day.md')).toBe('song');
+    expect(routeFile('Songs/花火.md')).toBe('song');
+    expect(routeFile('songs/live/rainy-day.md')).toBe(null);
+    expect(routeFile('songs/notes.txt')).toBe(null);
+  });
+
+  test('word lines are indexed under the source type song; the sheet is not', () => {
+    const rows = d
+      .prepare(`SELECT term, kind, source_ref, parent_id IS NOT NULL AS nested FROM entries WHERE source_type = 'song' ORDER BY line`)
+      .all() as { term: string; kind: string; source_ref: string; nested: number }[];
+    expect(rows.map((r) => [r.term, r.kind, r.nested])).toEqual([
+      ['雨', 'vocab', 0], ['忘れる', 'vocab', 0], ['かさを忘れた', 'vocab', 1], ['流れる', 'vocab', 0], ['〜ている', 'grammar', 0],
+    ]);
+    expect(rows.every((r) => r.source_ref === SONG_TITLE)).toBe(true);
+    expect(count(`SELECT COUNT(*) AS n FROM entries WHERE file = '${SONG_FILE}' AND kind = 'sentence'`)).toBe(0);
+    expect(count(`SELECT COUNT(*) AS n FROM unparsed WHERE file = '${SONG_FILE}'`)).toBe(0);
+  });
+
+  test('a song line is never the main line of a word the other notes have', () => {
+    // Songs/ sorts before Vocabulary/, so the song's 雨（あま） is met before Genki's 雨（あめ）.
+    const genki = d.prepare(`SELECT term, reading, gloss FROM entries WHERE source_type = 'genki'`).get() as Record<string, unknown>;
+    expect(word('雨')).toMatchObject({ ...genki, reading: 'あめ', kind: 'vocab', occurrence_count: 2, lesson_count: 0, reading_sort: 'あめ' });
+    expect(word('流れる')).toMatchObject({ gloss: 'flowing', occurrence_count: 3, lesson_count: 1 });
+  });
+
+  test('songs come last in a word\'s sources, after textbooks and lessons', () => {
+    expect(sources('流れる').map((s) => s.sourceType)).toEqual(['quartet', 'lesson', 'song']);
+    expect(sources('雨').map((s) => s.sourceType)).toEqual(['genki', 'song']);
+    expect(sources('雨').at(-1)).toEqual({ sourceType: 'song', sourceRef: SONG_TITLE });
+  });
+
+  test('a word that is only in a song takes its line and its kind from the song', () => {
+    expect(word('忘れる')).toMatchObject({
+      term: '忘れる', reading: 'わすれる', gloss: 'to forget', kind: 'vocab',
+      occurrence_count: 1, lesson_count: 0, first_seen: null, last_seen: null, chapter_sort: null,
+    });
+    expect(sources('忘れる')).toEqual([{ sourceType: 'song', sourceRef: SONG_TITLE }]);
+    expect(word('ている')).toMatchObject({ term: '〜ている', kind: 'grammar' });
+  });
+
+  test('an index left at version 4 is rebuilt in full at the next start', () => {
+    const oldDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vocab-old-'));
+    try {
+      const file = path.join(oldDir, 'index.db');
+      const old = openDb(file);
+      indexVault(old, dir);
+      old.exec('PRAGMA user_version = 4');
+      old.close();
+      const again = openDb(file);
+      const n = (sql: string) => (again.prepare(sql).get() as { n: number }).n;
+      expect(n('SELECT COUNT(*) AS n FROM entries')).toBe(0);
+      indexVault(again, dir);
+      expect(n('SELECT COUNT(*) AS n FROM entries')).toBe(count('SELECT COUNT(*) AS n FROM entries'));
+      expect(n('SELECT COUNT(*) AS n FROM words')).toBe(count('SELECT COUNT(*) AS n FROM words'));
+      again.close();
+    } finally {
+      fs.rmSync(oldDir, { recursive: true, force: true });
+    }
+  });
+
+  // The next two change the vault: keep them last.
+  test('song lines never decide the kind of a word the other notes have', () => {
+    fs.writeFileSync(path.join(dir, 'Songs/second.md'), '# Second\n\n> [!tip]\n> - 雨 - one\n> - 雨 - two\n> - 雨 - three\n');
+    reindexFile(d, dir, 'Songs/second.md');
+    // Five lines, two of them vocabulary: the majority over all lines would say grammar.
+    expect(word('雨')).toMatchObject({ kind: 'vocab', occurrence_count: 5 });
+  });
+
+  test('removing a song file takes its words away', () => {
+    removeFile(d, SONG_FILE);
+    expect(word('忘れる')).toBeUndefined();
+    expect(sources('流れる').map((s) => s.sourceType)).toEqual(['quartet', 'lesson']);
   });
 });
