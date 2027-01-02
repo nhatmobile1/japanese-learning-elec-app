@@ -113,6 +113,7 @@ function ListTitle({ lib }: { lib: Library }): JSX.Element {
       </span>
     );
   }
+  if (loc.section === 'songs') return <span className="list-title">All songs</span>;
   if (loc.query.trim() !== '') return <span className="list-title">Best match</span>;
   const sorts = allowedSorts(loc.section);
   if (sorts.length === 0) return <span className="list-title">Newest first</span>;
@@ -144,6 +145,8 @@ interface RowProps {
 }
 
 const Row = memo(function Row({ row, index, selected, guide, onPick }: RowProps): JSX.Element {
+  // Note pages' descriptions and songs' artists can mix Japanese into the line.
+  const mixedGloss = row.noteTag !== null || row.open.type === 'song';
   return (
     <li id={rowId(index)} role="option" aria-selected={selected} className="row" onClick={() => onPick(index)}>
       <div className="l1">
@@ -156,7 +159,7 @@ const Row = memo(function Row({ row, index, selected, guide, onPick }: RowProps)
           </span>
         )}
       </div>
-      <div className={guide ? 'gdesc' : 'gloss'}>{row.noteTag !== null ? <JapaneseRuns text={row.gloss} /> : row.gloss}</div>
+      <div className={guide ? 'gdesc' : 'gloss'}>{mixedGloss ? <JapaneseRuns text={row.gloss} /> : row.gloss}</div>
       <div className="meta">
         {row.tag !== null && <span className="tag">{row.tag}</span>}
         {row.level !== null && <span className={'tag ' + row.level.toLowerCase()}>{row.level}</span>}
@@ -291,7 +294,7 @@ export default function ListPane({
             spellCheck={false}
             autoComplete="off"
             autoFocus
-            placeholder={guide ? 'Search grammar' : 'Search 日本語, かな, or English'}
+            placeholder={guide ? 'Search grammar' : loc.section === 'songs' ? 'Search songs' : 'Search 日本語, かな, or English'}
             value={loc.query}
             onChange={(e) => dispatch({ type: 'query', query: e.target.value })}
             onKeyDown={onArrowKey}

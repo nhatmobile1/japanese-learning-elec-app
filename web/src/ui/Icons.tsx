@@ -172,3 +172,13 @@ export function BookIcon({ size }: IconProps): JSX.Element {
     </Icon>
   );
 }
+
+export function SongIcon({ size }: IconProps): JSX.Element {
+  return (
+    <Icon size={size} grid={16}>
+      <path d="M6 12V3.9l7-1.5v8" />
+      <circle cx="4.3" cy="12" r="1.7" />
+      <circle cx="11.3" cy="10.4" r="1.7" />
+    </Icon>
+  );
+}

@@ -1595,6 +1595,52 @@ h4.ga-h.sub {
   color: var(--ink2);
 }
 
+/* ===== Detail pane: song page ===== */
+
+.sg-artist { margin: 8px 0 0; font-size: 16px; line-height: 1.5; color: var(--ink2); }
+
+.sg-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px;
+  margin: 14px 0 0; font-size: 12px; color: var(--muted);
+}
+.sg-bar .seg { margin-left: auto; }
+.sg-bar .seg button { font-size: 12px; }
+/* The unpressed one only: the pressed segment keeps .seg's own colour. */
+.sg-bar .seg button[aria-pressed='false'] { color: var(--ink2); }
+
+.sg-lines { margin-top: 24px; padding-top: 18px; border-top: 1px solid var(--line2); }
+.sg-stanza + .sg-stanza { margin-top: 36px; }
+.sg-line + .sg-line { margin-top: 16px; }
+/* Spaces are the singer's breaks: shown exactly as typed. */
+.sg-ja { margin: 0; font-size: 23px; line-height: 2; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Closer to its own line than to the next one's readings. */
+.sg-en { margin: -7px 0 0; font: 14px/1.4 var(--gloss); color: var(--ink2); }
+.sg-page.no-en .sg-en { display: none; }
+.sg-page.no-en .sg-line + .sg-line { margin-top: 4px; }
+
+/* The wide layout, where the word page shows two columns or more. */
+.detail-in.sg-page { max-width: none; }
+.sg-cols { max-width: 640px; }
+
+@container style(--cols: 2) or style(--cols: 3) {
+  .sg-cols[data-words='true'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 760px));
+    column-gap: 56px;
+    align-items: start;
+    max-width: none;
+  }
+  .sg-cols[data-words='true'] > .wd-head { grid-column: 1; grid-row: 1; }
+  .sg-cols[data-words='true'] > .sg-lines { grid-column: 1; grid-row: 2; }
+  /* Beside the sheet from its top, and in view while the sheet scrolls. */
+  .sg-cols[data-words='true'] > .sg-words {
+    grid-column: 2; grid-row: 1 / span 2;
+    position: sticky; top: 30px;
+    max-height: calc(100vh - 110px); overflow-y: auto;
+    margin-top: 0;
+  }
+}
+
 /* ===== Settings panel (Task 14) ===== */
 
 /*

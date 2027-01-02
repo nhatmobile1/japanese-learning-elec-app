@@ -8,6 +8,7 @@ import GrammarArticle from './GrammarArticle';
 import ListPane from './ListPane';
 import SettingsPanel from './SettingsPanel';
 import Sidebar from './Sidebar';
+import SongPage from './SongPage';
 import Toolbar from './Toolbar';
 import { useLibrary } from './useLibrary';
 import WordDetail from './WordDetail';
@@ -253,6 +254,8 @@ export default function AppWindow(): JSX.Element {
           <main className="detail" ref={detailRef}>
             {detail.open?.type === 'grammar-point' ? (
               <GrammarArticle key={detailKey} lib={lib} />
+            ) : detail.open?.type === 'song' ? (
+              <SongPage key={detailKey} lib={lib} />
             ) : (
               <WordDetail key={detailKey} lib={lib} onOpenNote={openNote} />
             )}

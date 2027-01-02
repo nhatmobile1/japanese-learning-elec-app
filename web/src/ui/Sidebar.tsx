@@ -1,7 +1,7 @@
 import type { JSX, RefObject } from 'react';
 import type { Section } from '../lib/nav';
 import type { Status } from '../types';
-import { AllIcon, BookIcon, GearIcon, GrammarIcon, GuideIcon, ReviewIcon, SentenceIcon, VocabIcon } from './Icons';
+import { AllIcon, BookIcon, GearIcon, GrammarIcon, GuideIcon, ReviewIcon, SentenceIcon, SongIcon, VocabIcon } from './Icons';
 import type { Library } from './useLibrary';
 
 const ICON_SIZE = 15;
@@ -22,11 +22,13 @@ const LIBRARY: { section: Section; label: string; Icon: Item['Icon']; count: (s:
 
 const GUIDE_LABEL = 'Grammar guide';
 const REVIEW_LABEL = 'Dictionary review';
+const SONGS_LABEL = 'Songs';
 
 /** The sidebar label for a section (also the toolbar title). */
 export function sectionLabel(section: Section): string {
   if (section === 'guide') return GUIDE_LABEL;
   if (section === 'review') return REVIEW_LABEL;
+  if (section === 'songs') return SONGS_LABEL;
   if (section.startsWith('tb:')) return section.slice(3);
   return LIBRARY.find((i) => i.section === section)?.label ?? '';
 }
@@ -69,6 +71,10 @@ export default function Sidebar({
 }): JSX.Element {
   const { status } = lib;
   const library: Item[] = LIBRARY.map(({ count, ...i }) => ({ ...i, count: status ? count(status) : null }));
+  // Only while there is a song, or while it is the open section.
+  if ((lib.songCount ?? 0) > 0 || lib.loc.section === 'songs') {
+    library.push({ section: 'songs', label: SONGS_LABEL, Icon: SongIcon, count: lib.songCount });
+  }
   const textbooks: Item[] = (status?.textbooks ?? []).map((t) => ({
     section: `tb:${t.name}`,
     label: t.name,
