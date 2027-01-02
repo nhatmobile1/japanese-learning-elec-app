@@ -574,6 +574,91 @@ git commit -m "feat(minna): write the lesson files, read each back with the app'
 
 ---
 
+### Task 6: Corrections from the first run on the real source
+
+Added by the controller after Task 5. The first run on the real source wrote 51 files whose counts matched the design, but reading the result showed four defects in how spelling is matched to the notes. Each is a rule the earlier tasks' text got wrong or left out; the design's section 5.5 stands ("no guessed spelling", "no duplicates").
+
+**Files:**
+- Modify: `src/minna/types.ts`, `src/minna/notes.ts`, `src/minna/run.ts`
+- Test: `src/minna/notes.test.ts`, `src/minna/run.test.ts`
+- Read, do not change: `src/minna/decisions.json` (it already holds one row with `keepSpelling`)
+
+**Interfaces:**
+- Consumes: everything of Tasks 3 to 5, unchanged.
+- Produces: `Decision` gains `keepSpelling?: true`. No function signature changes.
+
+**The four corrections**
+
+1. **Two lines of one entry never end with the same term** (`run`). Where the book gives two spellings of one word (a decisions row with two `lines`, such as 暖かい and 温かい), the notes' spelling of the one must not replace the other. For each entry, collect the terms of all its lines as placed; go through the lines in order; a re-spelling whose new term (compared with `normalizeTerm`) is already in that collection is dropped: the line stays as placed and nothing is added to `changedSpellings`. A re-spelling that is kept adds its new term to the collection.
+2. **A final な is ignored only for a な-adjective line** (`matchSpelling`, step 3). A note word read with one final な more than the line (暇な / ひまな against ひま) is a candidate only when the line carries a `［な］` group, in its reading or, for a kana line, in its term. A line with no `［な］` group matches only a note word read exactly the same. (The line's own reading never loses a な.)
+3. **A な-adjective line keeps its `［な］` when the notes' spelling is kana** (`matchSpelling`, step 4). When the new term is kana only, the line carried a trailing `［な］` group (in its reading, or in its kana term), and the note word's term does not end in な, the new term is the note word's term followed by `［な］`, with no reading (the format of `ハンサム［な］`). A note term that ends in な is used as it is, as now.
+4. **`keepSpelling`** (`types.ts`, `run`). A decisions row may carry `keepSpelling: true`: the lines of that entry are not passed to `matchSpelling` at all. `placeEntries` needs no change: such a row is a row like any other (it must match its entry; alone it changes nothing about how the entry is placed).
+
+- [ ] **Step 1: Write the failing tests**
+
+`src/minna/notes.test.ts` (notes given directly, as the existing `matchSpelling` tests do; the same `seq` on both sides):
+
+```ts
+// correction 2
+const himaNotes: NoteWord[] = [{ term: '暇な', reading: 'ひまな', occurrences: 2, seq: 20 }];
+const seq20 = () => 20;
+expect(matchSpelling({ term: '暇', reading: 'ひま', gloss: 'free time' }, himaNotes, seq20).from).toBeNull();
+expect(matchSpelling({ term: '暇', reading: 'ひま［な］', gloss: 'free' }, himaNotes, seq20))
+  .toEqual({ line: { term: '暇な', reading: 'ひまな', gloss: 'free' }, from: '暇' });
+// correction 3
+const taihenNotes: NoteWord[] = [{ term: 'たいへん', reading: null, occurrences: 3, seq: 21 }];
+expect(matchSpelling({ term: '大変', reading: 'たいへん［な］', gloss: 'hard' }, taihenNotes, () => 21))
+  .toEqual({ line: { term: 'たいへん［な］', reading: null, gloss: 'hard' }, from: '大変' });
+```
+
+The existing expectations stay as they are (among them: `きれい［な］` with a note `きれいな` gives `{ term: 'きれいな', reading: null }`; `親切` / `しんせつ［な］` with a note `親切な` gives `親切な` / `しんせつな`; a kana spelling keeps a leading group in the reading).
+
+`src/minna/run.test.ts` (the file's fake dictionary and helpers):
+
+```ts
+// correction 1: both spellings of the book stay, whichever of them the notes have
+const warm = e([12, 8], '暖かい、温かい', 'あたたかい', 'warm');
+const warmRow: Decision = { id: [12, 8], source: '暖かい、温かい', lines: [{ term: '暖かい', reading: 'あたたかい' }, { term: '温かい', reading: 'あたたかい' }] };
+for (const noteTerm of ['暖かい', '温かい']) {
+  const { files, report } = run({ entries: [warm], decisions: [warmRow], dict, sourceVersion: '1.1.2',
+    notes: [{ term: noteTerm, reading: 'あたたかい', occurrences: 2, seq: 30 }], matchOf: () => ({ seq: 30, ambiguous: false }) });
+  expect(files.get('minna/minna-l12.md')).toContain('> -   暖かい（あたたかい） - warm\n> -   温かい（あたたかい） - warm\n');
+  expect(report.changedSpellings).toEqual([]);
+}
+// correction 4: the row keeps the book's kana; without it the notes' spelling is taken
+const meet = e([36, 1], 'あいます［事故に～］', 'あいます［じこに～］', 'encounter [an accident]');   // the fake dictionary proves あう (kana) for あいます
+const opts = { entries: [meet], dict, sourceVersion: '1.1.2', notes: [{ term: '会う', reading: 'あう', occurrences: 5, seq: 40 }], matchOf: () => ({ seq: 40, ambiguous: false }) };
+const kept = run({ ...opts, decisions: [{ id: [36, 1], source: 'あいます［事故に～］', keepSpelling: true }] });
+expect(kept.files.get('minna/minna-l36.md')).toContain('> -   あう（［事故に～］あう） - encounter [an accident]\n');
+expect(kept.report.changedSpellings).toEqual([]);
+const taken = run({ ...opts, decisions: [] });
+expect(taken.files.get('minna/minna-l36.md')).toContain('> -   会う（［事故に～］あう） - encounter [an accident]\n');
+expect(taken.report.changedSpellings).toHaveLength(1);
+```
+
+(Add `あいます` → `[{ term: 'あう', reading: null }]` to the file's fake dictionary if it is not there.)
+
+- [ ] **Step 2: Run them and see them fail**
+
+Run: `npm test -- src/minna`
+Expected: the new cases FAIL (`暇` re-spelled to `暇な`; `たいへん` without `［な］`; the `温かい` line replaced by a second `暖かい`; `会う` where `あう` is expected).
+
+- [ ] **Step 3: Implement** the four corrections as specified, and update the comments of `matchSpelling` and `run` that describe the rules.
+
+- [ ] **Step 4: Run all checks**
+
+Run: `npm test && npm run typecheck && npm run build`
+Expected: all pass.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add src/minna/types.ts src/minna/notes.ts src/minna/run.ts src/minna/notes.test.ts src/minna/run.test.ts
+git commit -m "fix(minna): corrections from the first run on the real source"
+```
+
+---
+
 ## Checks run by the controller (not tasks for a subagent)
 
 These use the real source file, a scratch copy of the owner's index and a scratch copy of the vault, so they stay with the session that owns this plan.
